@@ -1,0 +1,22 @@
+repos:
+  - repo: local
+    hooks:
+      - id: staged-whitespace
+        name: Check staged whitespace and conflict markers
+        entry: git diff --cached --check
+        language: system
+        pass_filenames: false
+        types: [text]
+
+      - id: python-format
+        name: Check Python formatting (Ruff)
+        entry: uvx ruff@0.15.6 format --check
+        language: system
+        types_or: [python, pyi]
+        exclude: ^learn/
+
+      - id: frontend-format
+        name: Check frontend formatting (Prettier)
+        entry: npm exec --yes --package=prettier@3.8.3 -- prettier --check --end-of-line auto
+        language: system
+        files: ^frontend/.+\.(html|css|scss|js|jsx|[cm]js|ts|tsx|[cm]ts)$
