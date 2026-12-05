@@ -36,12 +36,42 @@ if ! grep -Eq '^LLM_API_KEY=.+$' "$env_file"; then
   echo 'Set LLM_API_KEY in the deployment environment file.' >&2
   exit 1
 fi
+
+redis_socket_args=()
 docker info >/dev/null
 
 if [[ -n "$archive" ]]; then
   gzip -dc -- "$archive" | docker load
 fi
 docker image inspect "$image" >/dev/null
+
+redis_unix_ping() {
+  "$@" <<'PY'
+import socket
+
+with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+    client.settimeout(3)
+    client.connect('/run/xw-redis/redis.sock')
+    client.sendall(b'*1\r\n$4\r\nPING\r\n')
+    with client.makefile('rb') as response:
+        if response.readline() != b'+PONG\r\n':
+            raise SystemExit('Redis did not reply PONG from the application container.')
+print('Redis Unix socket verified from the application container.')
+PY
+}
+
+if grep -Eq '^REDIS_URL=unix:///run/xw-redis/redis\.sock(\?.*)?$' "$env_file"; then
+  if ! redis_group_id=$(getent group redis | cut -d: -f3) || [[ ! "$redis_group_id" =~ ^[0-9]+$ ]]; then
+    echo 'The Redis service group is missing on the deployment server.' >&2
+    exit 1
+  fi
+  redis_socket_args=(
+    --mount 'type=bind,source=/var/lib/redis/xw-session,target=/run/xw-redis,readonly'
+    --group-add "$redis_group_id"
+  )
+  redis_unix_ping docker run --rm -i --network none --pull never \
+    "${redis_socket_args[@]}" --entrypoint python "$image" -
+fi
 
 # A backup left by an interrupted deployment requires recovery first.
 if docker container inspect "$backup" >/dev/null 2>&1; then
@@ -97,6 +127,7 @@ docker run -d \
   --env HOST=0.0.0.0 \
   --env PORT=8000 \
   --publish 8000:8000 \
+  "${redis_socket_args[@]}" \
   --log-driver json-file \
   --log-opt max-size=10m \
   --log-opt max-file=3 \
@@ -118,6 +149,10 @@ if [[ "$healthy" != true ]]; then
   echo 'The new container did not become healthy.' >&2
   docker logs --tail 100 "$container" >&2 || true
   exit 1
+fi
+
+if [[ -n "${redis_group_id:-}" ]]; then
+  redis_unix_ping docker exec -i "$container" python -
 fi
 
 if [[ -n "$previous_image" ]]; then

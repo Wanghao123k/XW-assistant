@@ -28,11 +28,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Prepare model environment from GitHub configuration
+      - name: Prepare application environment from GitHub configuration
         env:
           LLM_API_KEY: ${{ vars.LLM_API_KEY }}
           LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
+          REDIS_URL: ${{ vars.REDIS_URL }}
+          SESSION_KEY_PREFIX: ${{ vars.SESSION_KEY_PREFIX }}
+          SESSION_TTL_SECONDS: ${{ vars.SESSION_TTL_SECONDS }}
+          SESSION_COOKIE_SECURE: ${{ vars.SESSION_COOKIE_SECURE }}
         run: |
           set -euo pipefail
           umask 077
@@ -44,7 +48,15 @@ jobs:
           from pathlib import Path
 
           values = {}
-          for name in ("LLM_API_KEY", "LLM_BASE_URL", "LLM_MODEL"):
+          for name in (
+              "LLM_API_KEY",
+              "LLM_BASE_URL",
+              "LLM_MODEL",
+              "REDIS_URL",
+              "SESSION_KEY_PREFIX",
+              "SESSION_TTL_SECONDS",
+              "SESSION_COOKIE_SECURE",
+          ):
               value = os.environ.get(name, "").strip()
               if name == "LLM_API_KEY" and not value:
                   raise SystemExit("Set LLM_API_KEY in the production Environment variables before deploying.")
