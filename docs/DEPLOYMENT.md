@@ -37,8 +37,13 @@ install -d -m 700 -o deploy -g deploy /opt/legal-assistant
 | `LLM_API_KEY` | 真实模型 API 密钥，必填 |
 | `LLM_BASE_URL` | 接口地址，例如 `https://api.deepseek.com/v1`；留空使用应用默认值 |
 | `LLM_MODEL` | 账号可用的模型名称；留空使用 `config.py` 的默认值 |
+| `SESSION_KEY_PREFIX` | 生产会话键前缀，可填 `xw-assistant:prod:session:` |
+| `SESSION_TTL_SECONDS` | 会话有效期（秒），可填 `86400` |
+| `SESSION_COOKIE_SECURE` | 登录页面通过 HTTPS 提供时填 `true` |
 
 每项只填值，不加 `LLM_API_KEY=`、`export`、引号或行尾注释。三个模型配置均通过 `vars` 上下文读取，同名 Secret 不参与取值。工作流显式绑定 `production`，并在构建前检查模型配置。Variables 中的值对有相应权限的用户可见。
+
+在同一 `production` 环境的 **Environment secrets** 中添加 `REDIS_URL`。本项目 ECS 上的值为 `unix:///run/xw-redis/redis.sock?db=0`。宿主机 Redis 在 `/var/lib/redis/xw-session/redis.sock` 提供 Unix socket，权限为 `660`。部署脚本以只读方式挂载该目录，为应用容器添加 socket 所属的组，并在部署期间检查容器能否收到 `PONG`。Redis 和会话变量可提前配置，接入登录功能后由后端使用。
 
 临时文件在构建机和服务器均限制为仅部署用户可读写，通过 `docker run --env-file` 注入后删除。容器重启会保留已注入的环境变量。脚本固定容器内部 `HOST=0.0.0.0`、`PORT=8000`，无需额外设置。Docker 管理员能够读取容器环境变量。
 

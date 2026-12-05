@@ -36,6 +36,21 @@ if ! grep -Eq '^LLM_API_KEY=.+$' "$env_file"; then
   echo 'Set LLM_API_KEY in the deployment environment file.' >&2
   exit 1
 fi
+
+redis_socket_args=()
+if grep -Eq '^REDIS_URL=unix:///run/xw-redis/redis\.sock(\?.*)?$' "$env_file"; then
+  redis_socket_dir=/var/lib/redis/xw-session
+  redis_socket="$redis_socket_dir/redis.sock"
+  if [[ ! -S "$redis_socket" ]]; then
+    echo "Expected the Redis Unix socket at $redis_socket." >&2
+    exit 1
+  fi
+  redis_socket_args=(
+    --mount "type=bind,source=$redis_socket_dir,target=/run/xw-redis,readonly"
+    --group-add "$(stat -c '%g' "$redis_socket")"
+  )
+fi
+
 docker info >/dev/null
 
 if [[ -n "$archive" ]]; then
@@ -97,6 +112,7 @@ docker run -d \
   --env HOST=0.0.0.0 \
   --env PORT=8000 \
   --publish 8000:8000 \
+  "${redis_socket_args[@]}" \
   --log-driver json-file \
   --log-opt max-size=10m \
   --log-opt max-file=3 \
@@ -118,6 +134,21 @@ if [[ "$healthy" != true ]]; then
   echo 'The new container did not become healthy.' >&2
   docker logs --tail 100 "$container" >&2 || true
   exit 1
+fi
+
+if [[ -n "${redis_socket:-}" ]]; then
+  docker exec -i "$container" python - <<'PY'
+import socket
+
+with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+    client.settimeout(3)
+    client.connect('/run/xw-redis/redis.sock')
+    client.sendall(b'*1\r\n$4\r\nPING\r\n')
+    with client.makefile('rb') as response:
+        if response.readline() != b'+PONG\r\n':
+            raise SystemExit('Redis did not reply PONG from the application container.')
+print('Redis Unix socket verified from the application container.')
+PY
 fi
 
 if [[ -n "$previous_image" ]]; then
