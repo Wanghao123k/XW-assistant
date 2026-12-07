@@ -1,3 +1,11 @@
+FROM node:24-bookworm-slim AS frontend-build
+
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -7,18 +15,24 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Only the dependencies used by the current chat application are needed.
 # Versions match uv.lock; RAG/training dependencies are not part of this image.
 RUN pip install --no-cache-dir \
-    openai==1.109.1 \
+    alembic==1.20.1 \
+    fastapi==0.141.1 \
+    'psycopg[binary]==3.3.9' \
+    'pwdlib[argon2]==0.4.2' \
     pydantic==2.11.10 \
     python-dotenv==1.2.3 \
+    redis==8.2.0 \
+    sqlalchemy==2.0.52 \
+    uvicorn==0.52.4 \
     && groupadd --system app \
     && useradd --system --gid app --home-dir /app app
 
-COPY config.py ./config.py
-COPY backend/main.py ./backend/main.py
-COPY frontend/index.html ./frontend/index.html
+COPY backend/ ./backend/
+COPY alembic.ini ./alembic.ini
+COPY migrations/ ./migrations/
+COPY --from=frontend-build /frontend/dist/ ./frontend/dist/
 
 USER app
 

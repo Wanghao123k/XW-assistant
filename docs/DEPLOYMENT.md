@@ -1,8 +1,8 @@
 # 阿里云 ECS 自动部署
 
-将代码推送到 GitHub 的 `master` 分支后，GitHub Actions 构建现有 `Dockerfile`，检查网页能否打开，通过 SSH 上传镜像，在 ECS 上替换聊天容器。前后端仍然共用一个镜像和一个容器。
+将代码推送到 GitHub 的 `master` 分支后，GitHub Actions 构建包含 Vite 页面和 FastAPI 后端的镜像，检查聊天页与登录页，通过 SSH 上传镜像并在 ECS 上替换应用容器。
 
-业务环境变量在 GitHub 的 `production` 环境配置。工作流通过 SSH 传递临时配置文件，创建容器时注入环境变量，部署结束后删除临时文件；模型密钥不进入代码仓库、镜像或命令行参数。服务器无需预先创建 `.env`。
+业务环境变量在 GitHub 的 `production` 环境配置。工作流通过 SSH 传递临时配置文件，创建容器时注入环境变量，部署结束后删除临时文件。数据库连接串和模型密钥应保存在部署环境中。服务器无需预先创建 `.env`。
 
 ## 1. 准备服务器
 
@@ -38,19 +38,20 @@ install -d -m 700 -o deploy -g deploy /opt/legal-assistant
 | `LLM_BASE_URL` | 接口地址，例如 `https://api.deepseek.com/v1`；留空使用应用默认值 |
 | `LLM_MODEL` | 账号可用的模型名称；留空使用 `config.py` 的默认值 |
 | `REDIS_URL` | ECS 上的 Redis Unix socket 地址，填 `unix:///run/xw-redis/redis.sock?db=0` |
+| `APP_ORIGIN` | 浏览器访问的站点源，例如 `https://assistant.example.com`。经代理部署且其请求协议或主机与浏览器不同的情况下填写 |
 | `SESSION_KEY_PREFIX` | 生产会话键前缀，可填 `xw-assistant:prod:session:` |
 | `SESSION_TTL_SECONDS` | 会话有效期（秒），可填 `86400` |
 | `SESSION_COOKIE_SECURE` | 登录页面通过 HTTPS 提供时填 `true` |
 
 每项只填值，不加 `LLM_API_KEY=`、`export`、引号或行尾注释。三个模型配置均通过 `vars` 上下文读取，同名 Secret 不参与取值。工作流显式绑定 `production`，并在构建前检查模型配置。Variables 中的值对有相应权限的用户可见。
 
-宿主机 Redis 在 `/var/lib/redis/xw-session/redis.sock` 提供 Unix socket，权限为 `660`。部署脚本以只读方式挂载该目录，为应用容器添加 socket 所属的组，并在部署期间检查容器能否收到 `PONG`。当前 `REDIS_URL` 只包含本机路径，适合放在 `production` 的 **Environment variables** 中。Redis 和会话变量可提前配置，接入登录功能后由后端使用。
+宿主机 Redis 在 `/var/lib/redis/xw-session/redis.sock` 提供 Unix socket，权限为 `660`。部署脚本以只读方式挂载该目录，为应用容器添加 socket 所属的组，并在部署期间检查容器能否收到 `PONG`。本机路径形式的 `REDIS_URL` 可放在 `production` 的 **Environment variables** 中。
 
 临时文件在构建机和服务器均限制为仅部署用户可读写，通过 `docker run --env-file` 注入后删除。容器重启会保留已注入的环境变量。脚本固定容器内部 `HOST=0.0.0.0`、`PORT=8000`，无需额外设置。Docker 管理员能够读取容器环境变量。
 
 如需完全手动部署，脚本仍支持读取服务器 `/opt/legal-assistant/.env`。自动部署使用独立临时文件，不覆盖该手动配置文件。
 
-当前应用仅实现聊天，尚未加入登录鉴权；公网开放聊天接口后，访问者可以消耗你的模型额度。首次部署可以把 8000 的访问来源限制为自己的 IP。
+登录需要同时配置 Redis 和第 4 节的 PostgreSQL 连接串。聊天页和聊天接口保留原有访问方式。
 
 ## 3. 配置 SSH 部署密钥
 
@@ -110,8 +111,9 @@ IP 或域名必须与 `SSH_HOST` 完全一致。工作流启用严格主机校�
 | `SSH_USER` | 部署用户名，不填时默认 `deploy` |
 | `SSH_PRIVATE_KEY` | `legal-assistant-actions` 私钥的完整内容，包括 BEGIN/END 两行 |
 | `SSH_KNOWN_HOSTS` | 上一步准备的主机公钥记录 |
+| `DATABASE_URL` | 启用登录时配置生产 PostgreSQL，格式为 `postgresql+psycopg://用户:密码@数据库主机:5432/数据库名`。数据库需能从容器访问，账号需有执行迁移的权限 |
 
-这些 Secrets 用于连接服务器；模型配置使用第 2 节的 Environment variables。密钥值不提交到 Git。
+配置了 `DATABASE_URL` 时，部署脚本会先通过新镜像执行 `alembic upgrade head`，迁移成功后再替换应用容器。数据库连接串应配置在 Secret 中，模型配置继续使用第 2 节的 Environment variables。
 
 ## 5. 首次发布
 
@@ -129,7 +131,11 @@ git push origin master
 
 服务器不需要从 GitHub 拉代码，也不需要从镜像仓库拉镜像。镜像通过 SSH 传输，传输耗时取决于镜像大小和服务器带宽。构建机需要能访问 Docker Hub 和 Python 包源。
 
-成功后访问 `http://你的服务器公网IP:8000`。确认网页打开后，再发送一条消息检查模型配置。
+成功后访问聊天首页，发送一条消息检查聊天功能。启用登录后，可在 ECS 上运行以下命令创建账号，再从站点的 `/login` 登录。通过 HTTPS 提供登录页时，设置 `SESSION_COOKIE_SECURE=true`。
+
+```bash
+docker exec -it legal-assistant python -m backend.users.create_user alice --display-name Alice
+```
 
 ```bash
 docker ps --filter name=legal-assistant
@@ -141,11 +147,11 @@ docker inspect --format '{{.State.Health.Status}}' legal-assistant
 
 ## 6. 以后修改环境变量
 
-在 GitHub 的 `production` 环境中更新相应模型 Variable，然后在 Actions 的 `Deploy to Aliyun` 页面选择 `Run workflow → master`。工作流会使用新配置重新创建容器，无需修改代码。单独 `docker restart` 会保留容器创建时的旧值。
+在 GitHub 的 `production` 环境中更新相应 Variable 或 Secret，然后在 Actions 的 `Deploy to Aliyun` 页面选择 `Run workflow → master`。工作流会使用新配置重新创建容器，无需修改代码。单独 `docker restart` 会保留容器创建时的旧值。
 
 ## 7. 失败与回退
 
-构建、上传、配置预检查失败时，旧容器继续运行。替换容器时有短暂中断；新容器未通过启动检查时，脚本会删除新容器并尝试恢复旧容器。第一次部署没有旧容器可恢复。应用数据迁移及零停机发布不在当前聊天服务方案内。
+构建、上传、配置预检查或数据库迁移失败时，旧容器继续运行。替换容器时有短暂中断。新容器未通过启动检查时，脚本会删除新容器并尝试恢复旧容器。第一次部署没有旧容器可恢复。恢复应用容器后，数据库会保留已成功应用的迁移版本。
 
 成功发布后需要回退代码，可在 GitHub 撤销对应代码提交并推送到 `master`，触发重新部署；仍使用 `production` 当前的模型配置。需要回退配置时，先恢复对应 Variable，再运行工作流。手动按旧镜像部署则需另外准备服务器 `.env`，自动部署不会留下临时配置文件供后续读取。
 

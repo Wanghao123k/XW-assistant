@@ -36,6 +36,10 @@ if ! grep -Eq '^LLM_API_KEY=.+$' "$env_file"; then
   echo 'Set LLM_API_KEY in the deployment environment file.' >&2
   exit 1
 fi
+if grep -Eq '^DATABASE_URL=.+$' "$env_file" && ! grep -Eq '^REDIS_URL=.+$' "$env_file"; then
+  echo 'Set REDIS_URL alongside DATABASE_URL to enable login.' >&2
+  exit 1
+fi
 
 redis_socket_args=()
 docker info >/dev/null
@@ -77,6 +81,11 @@ fi
 if docker container inspect "$backup" >/dev/null 2>&1; then
   echo "Container $backup already exists. See docs/DEPLOYMENT.md for recovery." >&2
   exit 1
+fi
+
+if grep -Eq '^DATABASE_URL=.+$' "$env_file"; then
+  docker run --rm --pull never --env-file "$env_file" \
+    --entrypoint python "$image" -m alembic upgrade head
 fi
 
 if [[ "${BASH_SOURCE[0]}" != "$app_dir/deploy.sh" ]]; then
