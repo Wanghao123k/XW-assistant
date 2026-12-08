@@ -5,10 +5,15 @@ import os
 from contextlib import ExitStack, asynccontextmanager
 
 import uvicorn
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.openapi.docs import (
+    get_redoc_html,
+    get_swagger_ui_html,
+    get_swagger_ui_oauth2_redirect_html,
+)
+from fastapi.responses import HTMLResponse, JSONResponse
 from redis import Redis
 from redis.exceptions import RedisError
 from sqlalchemy.exc import OperationalError
@@ -18,6 +23,7 @@ from backend.chat.router import router as chat_router
 from backend.config import DATABASE_URL, REDIS_URL
 from backend.db import create_db_engine
 from backend.frontend import mount_frontend
+from backend.users.router import AUTH_HEADERS, require_page_user, require_user
 from backend.users.router import router as users_router
 
 logger = logging.getLogger(__name__)
@@ -47,10 +53,59 @@ async def lifespan(app: FastAPI):
         yield
 
 
-app = FastAPI(title="法律助手小王", lifespan=lifespan)
+app = FastAPI(
+    title="法律助手小王",
+    lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
 app.include_router(users_router)
 app.include_router(chat_router)
 mount_frontend(app)
+
+
+@app.get("/healthz", include_in_schema=False)
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/openapi.json", include_in_schema=False, dependencies=[Depends(require_user)])
+def openapi_schema() -> JSONResponse:
+    return JSONResponse(app.openapi(), headers=AUTH_HEADERS)
+
+
+@app.get("/docs", include_in_schema=False, dependencies=[Depends(require_page_user)])
+def swagger_ui(request: Request) -> HTMLResponse:
+    root_path = request.scope.get("root_path", "").rstrip("/")
+    response = get_swagger_ui_html(
+        openapi_url=f"{root_path}/openapi.json",
+        title=f"{app.title} - Swagger UI",
+        oauth2_redirect_url=f"{root_path}/docs/oauth2-redirect",
+    )
+    response.headers.update(AUTH_HEADERS)
+    return response
+
+
+@app.get(
+    "/docs/oauth2-redirect",
+    include_in_schema=False,
+    dependencies=[Depends(require_page_user)],
+)
+def swagger_ui_redirect() -> HTMLResponse:
+    response = get_swagger_ui_oauth2_redirect_html()
+    response.headers.update(AUTH_HEADERS)
+    return response
+
+
+@app.get("/redoc", include_in_schema=False, dependencies=[Depends(require_page_user)])
+def redoc(request: Request) -> HTMLResponse:
+    root_path = request.scope.get("root_path", "").rstrip("/")
+    response = get_redoc_html(
+        openapi_url=f"{root_path}/openapi.json", title=f"{app.title} - ReDoc"
+    )
+    response.headers.update(AUTH_HEADERS)
+    return response
 
 
 @app.exception_handler(RequestValidationError)

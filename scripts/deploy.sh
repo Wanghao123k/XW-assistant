@@ -29,17 +29,15 @@ exec 9>"$app_dir/.deploy.lock"
 flock -w 300 9
 
 if [[ ! -r "$env_file" ]]; then
-  echo 'Provide model configuration through GitHub production Secrets or the server .env file.' >&2
+  echo 'Provide application configuration through the GitHub production environment or the server .env file.' >&2
   exit 1
 fi
-if ! grep -Eq '^LLM_API_KEY=.+$' "$env_file"; then
-  echo 'Set LLM_API_KEY in the deployment environment file.' >&2
-  exit 1
-fi
-if grep -Eq '^DATABASE_URL=.+$' "$env_file" && ! grep -Eq '^REDIS_URL=.+$' "$env_file"; then
-  echo 'Set REDIS_URL alongside DATABASE_URL to enable login.' >&2
-  exit 1
-fi
+for name in LLM_API_KEY DATABASE_URL REDIS_URL; do
+  if ! grep -Eq "^$name=[[:space:]]*[^[:space:]]" "$env_file"; then
+    echo "Set $name in the deployment environment file." >&2
+    exit 1
+  fi
+done
 
 redis_socket_args=()
 docker info >/dev/null
@@ -83,10 +81,8 @@ if docker container inspect "$backup" >/dev/null 2>&1; then
   exit 1
 fi
 
-if grep -Eq '^DATABASE_URL=.+$' "$env_file"; then
-  docker run --rm --pull never --env-file "$env_file" \
-    --entrypoint python "$image" -m alembic upgrade head
-fi
+docker run --rm --pull never --env-file "$env_file" \
+  --entrypoint python "$image" -m alembic upgrade head
 
 if [[ "${BASH_SOURCE[0]}" != "$app_dir/deploy.sh" ]]; then
   install -m 700 "${BASH_SOURCE[0]}" "$app_dir/deploy.sh"

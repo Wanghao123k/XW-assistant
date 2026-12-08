@@ -49,6 +49,11 @@ jobs:
           import os
           from pathlib import Path
 
+          required = {
+              "LLM_API_KEY": "Environment variables",
+              "DATABASE_URL": "Secrets",
+              "REDIS_URL": "Environment variables",
+          }
           values = {}
           for name in (
               "LLM_API_KEY",
@@ -62,8 +67,8 @@ jobs:
               "SESSION_COOKIE_SECURE",
           ):
               value = os.environ.get(name, "").strip()
-              if name == "LLM_API_KEY" and not value:
-                  raise SystemExit("Set LLM_API_KEY in the production Environment variables before deploying.")
+              if name in required and not value:
+                  raise SystemExit(f"Set {name} in the production {required[name]} before deploying.")
               if any(char in value for char in ("\r", "\n", "\x00")):
                   raise SystemExit(f"{name} must be a single-line value.")
               if value:
@@ -82,12 +87,25 @@ jobs:
           trap 'docker rm -f smoke-test >/dev/null 2>&1 || true' EXIT
           for attempt in {1..30}; do
             if docker exec -i smoke-test python - <<'PY'
-          import urllib.request
+          from http.client import HTTPConnection
 
-          for path in ("/", "/login"):
-              with urllib.request.urlopen(f"http://127.0.0.1:8000{path}", timeout=2) as response:
-                  if response.status != 200:
-                      raise SystemExit(f"{path} returned HTTP {response.status}")
+          connection = HTTPConnection("127.0.0.1", 8000, timeout=2)
+          try:
+              for method, path, status, location in (
+                  ("GET", "/healthz", 200, None),
+                  ("GET", "/login", 200, None),
+                  ("GET", "/", 303, "/login"),
+                  ("GET", "/index.html", 303, "/login"),
+                  ("GET", "/api/users/me", 401, None),
+                  ("POST", "/api/chat", 401, None),
+              ):
+                  connection.request(method, path)
+                  response = connection.getresponse()
+                  response.read()
+                  if response.status != status or response.getheader("Location") != location:
+                      raise SystemExit(f"{method} {path} returned unexpected HTTP {response.status}")
+          finally:
+              connection.close()
           PY
             then
               exit 0

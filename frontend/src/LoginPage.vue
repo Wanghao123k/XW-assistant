@@ -12,6 +12,9 @@ const fieldErrors = reactive<Record<LoginField, string>>({
 const formError = ref("");
 const passwordVisible = ref(false);
 const submitting = ref(false);
+const sessionExpired = new URLSearchParams(window.location.search).has(
+  "expired",
+);
 
 function clearFieldError(field: LoginField) {
   fieldErrors[field] = "";
@@ -53,6 +56,8 @@ async function submitLogin() {
 
     if (response.status === 401) {
       formError.value = "用户名或密码错误，请检查后重试。";
+    } else if (response.status === 422) {
+      formError.value = "用户名最多 32 个字符，密码最多 128 个字符。";
     } else if (response.status === 429) {
       formError.value = "尝试次数过多，请稍后再试。";
     } else if (
@@ -60,7 +65,7 @@ async function submitLogin() {
       response.headers.get("content-type")?.includes("application/json")
     ) {
       await response.json();
-      window.location.assign("/");
+      window.location.replace("/");
     } else {
       formError.value = "登录服务暂不可用，请稍后重试。";
     }
@@ -103,6 +108,10 @@ async function submitLogin() {
           <h1 id="login-title" class="login-card__title">登录</h1>
           <p class="login-card__description">使用管理员分配的账号登录。</p>
         </header>
+
+        <p v-if="sessionExpired" class="login-session-notice" role="status">
+          登录已过期，请重新登录。
+        </p>
 
         <form
           class="login-form"
@@ -189,7 +198,11 @@ async function submitLogin() {
             {{ formError }}
           </p>
 
-          <button class="login-submit" type="submit" :disabled="submitting">
+          <button
+            class="primary-button login-submit"
+            type="submit"
+            :disabled="submitting"
+          >
             <span aria-live="polite">{{
               submitting ? "正在登录…" : "登录"
             }}</span>

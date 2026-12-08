@@ -1,11 +1,12 @@
 import logging
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from backend.chat.schemas import ChatReply, ChatRequest
 from backend.chat.service import run_agent
+from backend.users.router import require_same_origin, require_user
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["chat"])
@@ -39,7 +40,9 @@ async def read_chat_request(request: Request) -> ChatRequest:
         raise HTTPException(422, FORMAT_ERROR, headers=HEADERS) from exc
 
 
-@router.post("/chat")
+@router.post(
+    "/chat", dependencies=[Depends(require_user), Depends(require_same_origin)]
+)
 async def chat(request: Request, response: Response) -> ChatReply:
     chat_request = await read_chat_request(request)
     try:

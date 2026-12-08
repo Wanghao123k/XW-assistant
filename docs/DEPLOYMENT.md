@@ -1,6 +1,6 @@
 # 阿里云 ECS 自动部署
 
-将代码推送到 GitHub 的 `master` 分支后，GitHub Actions 构建包含 Vite 页面和 FastAPI 后端的镜像，检查聊天页与登录页，通过 SSH 上传镜像并在 ECS 上替换应用容器。
+将代码推送到 GitHub 的 `master` 分支后，GitHub Actions 构建包含 Vite 页面和 FastAPI 后端的镜像，检查登录页和未登录的访问限制，通过 SSH 上传镜像并在 ECS 上替换应用容器。
 
 业务环境变量在 GitHub 的 `production` 环境配置。工作流通过 SSH 传递临时配置文件，创建容器时注入环境变量，部署结束后删除临时文件。数据库连接串和模型密钥应保存在部署环境中。服务器无需预先创建 `.env`。
 
@@ -37,13 +37,13 @@ install -d -m 700 -o deploy -g deploy /opt/legal-assistant
 | `LLM_API_KEY` | 真实模型 API 密钥，必填 |
 | `LLM_BASE_URL` | 接口地址，例如 `https://api.deepseek.com/v1`；留空使用应用默认值 |
 | `LLM_MODEL` | 账号可用的模型名称；留空使用 `config.py` 的默认值 |
-| `REDIS_URL` | ECS 上的 Redis Unix socket 地址，填 `unix:///run/xw-redis/redis.sock?db=0` |
+| `REDIS_URL` | 必填。ECS 上的 Redis Unix socket 地址，填 `unix:///run/xw-redis/redis.sock?db=0` |
 | `APP_ORIGIN` | 浏览器访问的站点源，例如 `https://assistant.example.com`。经代理部署且其请求协议或主机与浏览器不同的情况下填写 |
 | `SESSION_KEY_PREFIX` | 生产会话键前缀，可填 `xw-assistant:prod:session:` |
 | `SESSION_TTL_SECONDS` | 会话有效期（秒），可填 `86400` |
 | `SESSION_COOKIE_SECURE` | 登录页面通过 HTTPS 提供时填 `true` |
 
-每项只填值，不加 `LLM_API_KEY=`、`export`、引号或行尾注释。三个模型配置均通过 `vars` 上下文读取，同名 Secret 不参与取值。工作流显式绑定 `production`，并在构建前检查模型配置。Variables 中的值对有相应权限的用户可见。
+每项只填值，不加 `LLM_API_KEY=`、`export`、引号或行尾注释。三个模型配置均通过 `vars` 上下文读取，同名 Secret 不参与取值。工作流显式绑定 `production`，并在构建前检查必填配置。Variables 中的值对有相应权限的用户可见。
 
 宿主机 Redis 在 `/var/lib/redis/xw-session/redis.sock` 提供 Unix socket，权限为 `660`。部署脚本以只读方式挂载该目录，为应用容器添加 socket 所属的组，并在部署期间检查容器能否收到 `PONG`。本机路径形式的 `REDIS_URL` 可放在 `production` 的 **Environment variables** 中。
 
@@ -51,7 +51,7 @@ install -d -m 700 -o deploy -g deploy /opt/legal-assistant
 
 如需完全手动部署，脚本仍支持读取服务器 `/opt/legal-assistant/.env`。自动部署使用独立临时文件，不覆盖该手动配置文件。
 
-登录需要同时配置 Redis 和第 4 节的 PostgreSQL 连接串。聊天页和聊天接口保留原有访问方式。
+聊天页和聊天接口都需要有效的登录会话。部署前需准备 Redis 和第 4 节的 PostgreSQL 连接串。
 
 ## 3. 配置 SSH 部署密钥
 
@@ -111,9 +111,9 @@ IP 或域名必须与 `SSH_HOST` 完全一致。工作流启用严格主机校�
 | `SSH_USER` | 部署用户名，不填时默认 `deploy` |
 | `SSH_PRIVATE_KEY` | `legal-assistant-actions` 私钥的完整内容，包括 BEGIN/END 两行 |
 | `SSH_KNOWN_HOSTS` | 上一步准备的主机公钥记录 |
-| `DATABASE_URL` | 启用登录时配置生产 PostgreSQL，格式为 `postgresql+psycopg://用户:密码@数据库主机:5432/数据库名`。数据库需能从容器访问，账号需有执行迁移的权限 |
+| `DATABASE_URL` | 必填。生产 PostgreSQL 连接串，格式为 `postgresql+psycopg://用户:密码@数据库主机:5432/数据库名`。数据库需能从容器访问，账号需有执行迁移的权限 |
 
-配置了 `DATABASE_URL` 时，部署脚本会先通过新镜像执行 `alembic upgrade head`，迁移成功后再替换应用容器。数据库连接串应配置在 Secret 中，模型配置继续使用第 2 节的 Environment variables。
+部署脚本会先通过新镜像执行 `alembic upgrade head`，迁移成功后再替换应用容器。数据库连接串应配置在 Secret 中，模型配置继续使用第 2 节的 Environment variables。
 
 ## 5. 首次发布
 
@@ -131,7 +131,7 @@ git push origin master
 
 服务器不需要从 GitHub 拉代码，也不需要从镜像仓库拉镜像。镜像通过 SSH 传输，传输耗时取决于镜像大小和服务器带宽。构建机需要能访问 Docker Hub 和 Python 包源。
 
-成功后访问聊天首页，发送一条消息检查聊天功能。启用登录后，可在 ECS 上运行以下命令创建账号，再从站点的 `/login` 登录。通过 HTTPS 提供登录页时，设置 `SESSION_COOKIE_SECURE=true`。
+首次部署成功后，在 ECS 上运行以下命令创建账号。通过站点首页跳转到登录页，登录后发送一条消息检查聊天功能。通过 HTTPS 提供站点时，设置 `SESSION_COOKIE_SECURE=true`。
 
 ```bash
 docker exec -it legal-assistant python -m backend.users.create_user alice --display-name Alice
@@ -143,7 +143,7 @@ docker logs --tail 100 legal-assistant
 docker inspect --format '{{.State.Health.Status}}' legal-assistant
 ```
 
-健康检查只验证网页服务能够响应，不会调用付费模型，不能验证密钥、余额、模型权限或外网到服务器的连通性。
+Docker 通过 `/healthz` 确认应用进程能够响应。模型调用和站点的公网访问可在登录后发送消息时一并验证。
 
 ## 6. 以后修改环境变量
 

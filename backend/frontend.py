@@ -1,8 +1,16 @@
 from pathlib import Path
 
-from fastapi import APIRouter, FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from redis.exceptions import RedisError
+from sqlalchemy.exc import OperationalError
+
+from backend.users.router import (
+    AuthStoreUnconfigured,
+    get_current_user,
+    require_page_user,
+)
 
 FRONTEND_DIR = Path(__file__).resolve().parents[1] / "frontend"
 DIST_DIR = FRONTEND_DIR / "dist"
@@ -11,21 +19,34 @@ HEADERS = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
 router = APIRouter(include_in_schema=False)
 
 
-@router.get("/")
+def frontend_page(filename: str) -> FileResponse:
+    page = DIST_DIR / filename
+    if not page.is_file():
+        raise HTTPException(503, "页面尚未构建，请先执行前端构建。", headers=HEADERS)
+    return FileResponse(page, headers=HEADERS)
+
+
+@router.api_route(
+    "/", methods=["GET", "HEAD"], dependencies=[Depends(require_page_user)]
+)
+@router.api_route(
+    "/index.html", methods=["GET", "HEAD"], dependencies=[Depends(require_page_user)]
+)
 def chat_page() -> FileResponse:
-    index = DIST_DIR / "index.html"
-    if not index.is_file():
-        index = FRONTEND_DIR / "index.html"
-    return FileResponse(index, headers=HEADERS)
+    return frontend_page("index.html")
 
 
-@router.get("/login")
-@router.get("/login.html")
-def login_page() -> FileResponse:
-    login = DIST_DIR / "login.html"
-    if not login.is_file():
-        raise HTTPException(503, "登录页尚未构建，请先执行前端构建。", headers=HEADERS)
-    return FileResponse(login, headers=HEADERS)
+@router.api_route("/login", methods=["GET", "HEAD"])
+@router.api_route("/login.html", methods=["GET", "HEAD"])
+def login_page(request: Request) -> Response:
+    try:
+        user = get_current_user(request)
+    except (AuthStoreUnconfigured, RedisError, OperationalError):
+        user = None
+    if user is not None:
+        root_path = request.scope.get("root_path", "").rstrip("/")
+        return RedirectResponse(f"{root_path}/", status_code=303, headers=HEADERS)
+    return frontend_page("login.html")
 
 
 def mount_frontend(app: FastAPI) -> None:
