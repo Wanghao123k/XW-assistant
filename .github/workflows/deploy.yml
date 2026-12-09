@@ -4,6 +4,11 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      https_ip:
+        description: Public IPv4 address for HTTPS setup. Leave empty to deploy the application.
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -29,6 +34,7 @@ jobs:
           persist-credentials: false
 
       - name: Prepare application environment from GitHub configuration
+        if: ${{ !inputs.https_ip }}
         env:
           LLM_API_KEY: ${{ vars.LLM_API_KEY }}
           LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
@@ -79,6 +85,7 @@ jobs:
           PY
 
       - name: Build and check the combined frontend/backend image
+        if: ${{ !inputs.https_ip }}
         run: |
           set -euo pipefail
           bash -n scripts/deploy.sh
@@ -117,12 +124,23 @@ jobs:
 
       # Transfer the built image so ECS does not need to reach GitHub or a registry.
       - name: Export image
+        if: ${{ !inputs.https_ip }}
         run: |
           set -euo pipefail
           docker save "legal-assistant:$GITHUB_SHA" | gzip > "$RUNNER_TEMP/image.tar.gz"
 
+      - name: Export HTTPS proxy image
+        if: inputs.https_ip
+        run: |
+          set -euo pipefail
+          bash -n scripts/configure-https.sh
+          image=caddy:2.11.9-alpine
+          docker pull "$image"
+          docker save "$image" | gzip > "$RUNNER_TEMP/caddy.tar.gz"
+
       - name: Upload and deploy over SSH
         env:
+          HTTPS_IP: ${{ inputs.https_ip }}
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_USER: ${{ secrets.SSH_USER || 'deploy' }}
@@ -168,7 +186,11 @@ jobs:
             status=$?
             trap - EXIT
             if [[ -n "${upload_dir:-}" ]]; then
-              ssh "${ssh_options[@]}" -p "$SSH_PORT" "$target" "rm -f '$upload_dir/runtime.env'" >/dev/null 2>&1 || true
+              if [[ -n "$HTTPS_IP" ]]; then
+                ssh "${ssh_options[@]}" -p "$SSH_PORT" "$target" "rm -f '$upload_dir/configure-https.sh' '$upload_dir/caddy.tar.gz'; rmdir '$upload_dir'" >/dev/null 2>&1 || true
+              else
+                ssh "${ssh_options[@]}" -p "$SSH_PORT" "$target" "rm -f '$upload_dir/runtime.env'" >/dev/null 2>&1 || true
+              fi
             fi
             rm -f "$HOME/.ssh/deploy_key" "$RUNNER_TEMP/legal-assistant-runtime.env"
             exit "$status"
@@ -182,6 +204,13 @@ jobs:
           target="$SSH_USER@$SSH_HOST"
           upload_dir="/opt/legal-assistant/incoming/$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           ssh "${ssh_options[@]}" -p "$SSH_PORT" "$target" "umask 077; mkdir -p '$upload_dir'"
+          if [[ -n "$HTTPS_IP" ]]; then
+            [[ "$HTTPS_IP" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { echo 'Enter a public IPv4 address for HTTPS setup.' >&2; exit 1; }
+            scp "${ssh_options[@]}" -P "$SSH_PORT" "$RUNNER_TEMP/caddy.tar.gz" scripts/configure-https.sh "$target:$upload_dir/"
+            ssh "${ssh_options[@]}" -p "$SSH_PORT" "$target" "bash '$upload_dir/configure-https.sh' '$HTTPS_IP' '$upload_dir/caddy.tar.gz'"
+            curl --fail --silent --show-error --max-time 15 "https://$HTTPS_IP/healthz" >/dev/null
+            exit 0
+          fi
           scp "${ssh_options[@]}" -P "$SSH_PORT" "$RUNNER_TEMP/image.tar.gz" scripts/deploy.sh "$target:$upload_dir/"
           ssh "${ssh_options[@]}" -p "$SSH_PORT" "$target" "umask 077; cat > '$upload_dir/runtime.env'" < "$RUNNER_TEMP/legal-assistant-runtime.env"
           ssh "${ssh_options[@]}" -p "$SSH_PORT" "$target" "bash '$upload_dir/deploy.sh' '$GITHUB_SHA' '$upload_dir/image.tar.gz' '$upload_dir/runtime.env'"

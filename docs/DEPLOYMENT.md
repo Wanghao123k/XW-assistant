@@ -25,8 +25,9 @@ install -d -m 700 -o deploy -g deploy /opt/legal-assistant
 
 - SSH 端口（默认 TCP 22）：GitHub 托管运行器必须能连接该端口。其出口地址会变动，只允许你自己电脑的 IP 无法完成自动部署；若要求固定来源 IP，可改用固定出口的运行器。
 - TCP 8000：用于访问当前聊天页面，可以限制为自己的公网 IP。
+- 配置 HTTPS 时，允许公网访问 TCP 80 和 443，供证书验证、HTTP 跳转和 HTTPS 访问使用。
 
-本方案只操作 `legal-assistant` 及其临时备份容器。仓库原有的 `docker-compose.yml` 属于 Milvus，不参与本次应用部署。
+应用发布使用 `legal-assistant` 及其临时备份容器。HTTPS 使用独立的 `legal-assistant-https` 代理容器。仓库原有的 `docker-compose.yml` 属于 Milvus，不参与本次应用部署。
 
 ## 2. 配置业务环境变量
 
@@ -144,6 +145,12 @@ docker inspect --format '{{.State.Health.Status}}' legal-assistant
 ```
 
 Docker 通过 `/healthz` 确认应用进程能够响应。模型调用和站点的公网访问可在登录后发送消息时一并验证。
+
+### 启用公网 IP 的 HTTPS
+
+应用已运行并开放 TCP 80 和 443 后，手动运行 `Deploy to Aliyun`，选择 `master` 并把公网 IPv4 地址填入 `https_ip`。工作流通过 SSH 上传 Caddy 镜像，启动代理并从公网校验证书。Caddy 使用 Let’s Encrypt 签发 IP 证书，证书存入 Docker 卷并由 Caddy 自动续期。代理转发到 ECS 上的 `127.0.0.1:8000`。
+
+HTTPS 验证通过后，把 `APP_ORIGIN` 设为 `https://<公网 IPv4>`，保留 `SESSION_COOKIE_SECURE=true`，再次手动运行工作流并留空 `https_ip` 以更新应用容器。然后打开 `https://<公网 IPv4>/login` 登录。若无需公网直连应用，可通过安全组限制 TCP 8000 的入站访问。
 
 ## 6. 以后修改环境变量
 
