@@ -16,7 +16,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Versions match uv.lock; RAG/training dependencies are not part of this image.
-RUN pip install --no-cache-dir \
+RUN pip install --no-cache-dir --index-url https://pypi.tuna.tsinghua.edu.cn/simple/ \
     alembic==1.20.1 \
     fastapi==0.141.1 \
     langchain-core==1.9.2 \
