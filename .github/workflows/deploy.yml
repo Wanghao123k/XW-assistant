@@ -84,50 +84,13 @@ jobs:
           path.chmod(0o600)
           PY
 
-      - name: Build and check the combined frontend/backend image
+      - name: Package application source for ECS
         if: ${{ !inputs.https_ip }}
         run: |
           set -euo pipefail
           bash -n scripts/deploy.sh
-          docker build --pull -t "legal-assistant:$GITHUB_SHA" .
-          docker run -d --name smoke-test "legal-assistant:$GITHUB_SHA"
-          trap 'docker rm -f smoke-test >/dev/null 2>&1 || true' EXIT
-          for attempt in {1..30}; do
-            if docker exec -i smoke-test python - <<'PY'
-          from http.client import HTTPConnection
-
-          connection = HTTPConnection("127.0.0.1", 8000, timeout=2)
-          try:
-              for method, path, status, location in (
-                  ("GET", "/healthz", 200, None),
-                  ("GET", "/login", 200, None),
-                  ("GET", "/", 303, "/login"),
-                  ("GET", "/index.html", 303, "/login"),
-                  ("GET", "/api/users/me", 401, None),
-                  ("POST", "/api/chat", 401, None),
-              ):
-                  connection.request(method, path)
-                  response = connection.getresponse()
-                  response.read()
-                  if response.status != status or response.getheader("Location") != location:
-                      raise SystemExit(f"{method} {path} returned unexpected HTTP {response.status}")
-          finally:
-              connection.close()
-          PY
-            then
-              exit 0
-            fi
-            sleep 2
-          done
-          docker logs --tail 100 smoke-test
-          exit 1
-
-      # Transfer the built image so ECS does not need to reach GitHub or a registry.
-      - name: Export image
-        if: ${{ !inputs.https_ip }}
-        run: |
-          set -euo pipefail
-          docker save "legal-assistant:$GITHUB_SHA" | gzip > "$RUNNER_TEMP/image.tar.gz"
+          git archive --format=tar.gz --output="$RUNNER_TEMP/source.tar.gz" "$GITHUB_SHA" \
+            .dockerignore Dockerfile alembic.ini backend frontend migrations
 
       - name: Export HTTPS proxy image
         if: inputs.https_ip
@@ -189,7 +152,7 @@ jobs:
               if [[ -n "$HTTPS_IP" ]]; then
                 ssh "${ssh_options[@]}" -p "$SSH_PORT" "$target" "rm -f '$upload_dir/configure-https.sh' '$upload_dir/caddy.tar.gz'; rmdir '$upload_dir'" >/dev/null 2>&1 || true
               else
-                ssh "${ssh_options[@]}" -p "$SSH_PORT" "$target" "rm -f '$upload_dir/runtime.env'" >/dev/null 2>&1 || true
+                ssh "${ssh_options[@]}" -p "$SSH_PORT" "$target" "rm -f '$upload_dir/runtime.env' '$upload_dir/source.tar.gz' '$upload_dir/deploy.sh'; rmdir '$upload_dir'" >/dev/null 2>&1 || true
               fi
             fi
             rm -f "$HOME/.ssh/deploy_key" "$RUNNER_TEMP/legal-assistant-runtime.env"
@@ -211,10 +174,11 @@ jobs:
             curl --fail --silent --show-error --max-time 15 "https://$HTTPS_IP/healthz" >/dev/null
             exit 0
           fi
-          scp "${ssh_options[@]}" -P "$SSH_PORT" "$RUNNER_TEMP/image.tar.gz" scripts/deploy.sh "$target:$upload_dir/"
+          source_archive="$RUNNER_TEMP/source.tar.gz"
+          printf 'Uploading application source (%s bytes) to ECS.\n' "$(stat -c %s "$source_archive")"
+          scp "${ssh_options[@]}" -P "$SSH_PORT" "$source_archive" scripts/deploy.sh "$target:$upload_dir/"
           ssh "${ssh_options[@]}" -p "$SSH_PORT" "$target" "umask 077; cat > '$upload_dir/runtime.env'" < "$RUNNER_TEMP/legal-assistant-runtime.env"
-          ssh "${ssh_options[@]}" -p "$SSH_PORT" "$target" "bash '$upload_dir/deploy.sh' '$GITHUB_SHA' '$upload_dir/image.tar.gz' '$upload_dir/runtime.env'"
-          ssh "${ssh_options[@]}" -p "$SSH_PORT" "$target" "rm -f '$upload_dir/image.tar.gz' '$upload_dir/deploy.sh'; rmdir '$upload_dir'"
+          ssh "${ssh_options[@]}" -p "$SSH_PORT" "$target" "bash '$upload_dir/deploy.sh' --source-archive '$GITHUB_SHA' '$upload_dir/source.tar.gz' '$upload_dir/runtime.env'"
 
       - name: Remove temporary deployment credentials
         if: always()

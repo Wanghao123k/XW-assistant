@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
-# Deploy an already built image using a temporary CI env file or the server .env.
+# Build or load the application image, then deploy with CI or server configuration.
 set -euo pipefail
 umask 077
 
 app_dir=/opt/legal-assistant
 container=legal-assistant
 backup=legal-assistant-previous
-revision="${1:?Usage: bash deploy.sh COMMIT_SHA [IMAGE_ARCHIVE] [RUNTIME_ENV_FILE]}"
+build_from_source=false
+if [[ "${1:-}" == --source-archive ]]; then
+  build_from_source=true
+  shift
+fi
+revision="${1:?Usage: bash deploy.sh COMMIT_SHA [IMAGE_ARCHIVE] [RUNTIME_ENV_FILE] or bash deploy.sh --source-archive COMMIT_SHA SOURCE_ARCHIVE [RUNTIME_ENV_FILE]}"
 archive="${2:-}"
 runtime_env="${3:-}"
 env_file="${runtime_env:-$app_dir/.env}"
@@ -39,10 +44,54 @@ for name in LLM_API_KEY DATABASE_URL REDIS_URL; do
   fi
 done
 
+check_image() (
+  local smoke_container attempt
+  smoke_container=$(docker run -d --pull never --network none "$image")
+  trap 'docker rm -f "$smoke_container" >/dev/null 2>&1 || true' EXIT
+  for attempt in {1..30}; do
+    if docker exec -i "$smoke_container" python - <<'PY'
+from http.client import HTTPConnection
+
+connection = HTTPConnection("127.0.0.1", 8000, timeout=2)
+try:
+    for method, path, status, location in (
+        ("GET", "/healthz", 200, None),
+        ("GET", "/login", 200, None),
+        ("GET", "/", 303, "/login"),
+        ("GET", "/index.html", 303, "/login"),
+        ("GET", "/api/users/me", 401, None),
+        ("POST", "/api/chat", 401, None),
+    ):
+        connection.request(method, path)
+        response = connection.getresponse()
+        response.read()
+        if response.status != status or response.getheader("Location") != location:
+            raise SystemExit(f"{method} {path} returned unexpected HTTP {response.status}")
+finally:
+    connection.close()
+PY
+    then
+      exit 0
+    fi
+    sleep 2
+  done
+  docker logs --tail 100 "$smoke_container"
+  exit 1
+)
+
 redis_socket_args=()
 docker info >/dev/null
 
-if [[ -n "$archive" ]]; then
+if [[ "$build_from_source" == true ]]; then
+  if [[ ! -r "$archive" ]]; then
+    echo 'Provide a readable source archive to build the application image.' >&2
+    exit 1
+  fi
+  echo "Building $image on ECS."
+  docker build --pull --tag "$image" - < "$archive"
+  echo 'Checking health and login protection in the built image.'
+  check_image
+elif [[ -n "$archive" ]]; then
   gzip -dc -- "$archive" | docker load
 fi
 docker image inspect "$image" >/dev/null

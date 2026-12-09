@@ -1,14 +1,14 @@
 # 阿里云 ECS 自动部署
 
-将代码推送到 GitHub 的 `master` 分支后，GitHub Actions 构建包含 Vite 页面和 FastAPI 后端的镜像，检查登录页和未登录的访问限制，通过 SSH 上传镜像并在 ECS 上替换应用容器。
+将代码推送到 GitHub 的 `master` 分支后，GitHub Actions 通过 SSH 上传对应提交的构建源码。ECS 使用仓库的 Dockerfile 构建包含 Vite 页面和 FastAPI 后端的镜像，检查登录页和未登录访问限制，再替换应用容器。
 
 业务环境变量在 GitHub 的 `production` 环境配置。工作流通过 SSH 传递临时配置文件，创建容器时注入环境变量，部署结束后删除临时文件。数据库连接串和模型密钥应保存在部署环境中。服务器无需预先创建 `.env`。
 
 ## 1. 准备服务器
 
-本方案适用于 **Linux x86_64 / amd64 ECS**，与 GitHub 的 Ubuntu 构建机架构一致。如果服务器是 ARM，需要先调整镜像构建架构。
+本方案适用于 **Linux x86_64 / amd64 ECS**。使用 ARM ECS 前，需确认基础镜像和应用依赖支持该架构。
 
-安装并启动 Docker Engine，在服务器执行 `docker version` 确认客户端和服务端均正常。根据操作系统参考 [Docker 官方安装说明](https://docs.docker.com/engine/install/)，选择对应发行版；本方案无需安装 Compose，也无需在 ECS 上安装 Git 或 Python。
+安装并启动 Docker Engine，在服务器执行 `docker version` 确认客户端和服务端均正常。按操作系统选择对应发行版。ECS 构建时需要访问 Docker Hub、npm 和 PyPI，或构建环境中配置的相应镜像源。Git 和 Compose 无需安装在 ECS 上，Node.js、npm 和 Python 由 Docker 构建阶段提供。 [Docker 官方安装说明](https://docs.docker.com/engine/install/)
 
 以下示例使用 `deploy` 用户。已有合适的 SSH 用户也可以直接使用，并相应替换用户名。先以 root 执行：
 
@@ -128,9 +128,9 @@ git push origin master
 
 打开仓库 [Actions 页面](https://github.com/Wanghao123k/legal-assistant/actions) 查看 `Deploy to Aliyun`。
 
-首次运行会上传镜像并创建 `legal-assistant`；之后每次推送到 `master`（包括合并 PR）都会重新构建和发布。只在电脑上 `git commit` 不会触发，需要推送到 GitHub。也可在工作流页面使用 `Run workflow`，选择 `master` 手动重试。
+首次运行会上传构建源码，在 ECS 上创建 `legal-assistant`。之后每次推送到 `master`（包括合并 PR）都会重新构建和发布。也可在工作流页面使用 `Run workflow`，选择 `master` 手动重试。
 
-服务器不需要从 GitHub 拉代码，也不需要从镜像仓库拉镜像。镜像通过 SSH 传输，传输耗时取决于镜像大小和服务器带宽。构建机需要能访问 Docker Hub 和 Python 包源。
+GitHub Actions 将对应提交的 Dockerfile 和应用构建文件打成源码包，并在日志中记录包大小。ECS 收到源码后直接构建应用镜像，后续发布可复用已有的 Docker 构建缓存。首次构建或基础镜像、依赖变更时，下载耗时取决于 ECS 到相应软件源的网络，构建也会占用 ECS 的 CPU、内存和磁盘。
 
 首次部署成功后，在 ECS 上运行以下命令创建账号。通过站点首页跳转到登录页，登录后发送一条消息检查聊天功能。通过 HTTPS 提供站点时，设置 `SESSION_COOKIE_SECURE=true`。
 
@@ -158,7 +158,7 @@ HTTPS 验证通过后，把 `APP_ORIGIN` 设为 `https://<公网 IPv4>`，保留
 
 ## 7. 失败与回退
 
-构建、上传、配置预检查或数据库迁移失败时，旧容器继续运行。替换容器时有短暂中断。新容器未通过启动检查时，脚本会删除新容器并尝试恢复旧容器。第一次部署没有旧容器可恢复。恢复应用容器后，数据库会保留已成功应用的迁移版本。
+源码上传、镜像构建、冒烟检查、配置预检查或数据库迁移失败时，旧容器继续运行。替换容器时有短暂中断。新容器未通过启动检查时，脚本会删除新容器并尝试恢复旧容器。第一次部署没有旧容器可恢复。恢复应用容器后，数据库会保留已成功应用的迁移版本。
 
 成功发布后需要回退代码，可在 GitHub 撤销对应代码提交并推送到 `master`，触发重新部署；仍使用 `production` 当前的模型配置。需要回退配置时，先恢复对应 Variable，再运行工作流。手动按旧镜像部署则需另外准备服务器 `.env`，自动部署不会留下临时配置文件供后续读取。
 
@@ -179,6 +179,6 @@ docker rename legal-assistant-previous legal-assistant
 docker start legal-assistant
 ```
 
-若当前容器已验证正常，则只删除已停止的 `legal-assistant-previous`。失败或中断的上传包可能留在 `/opt/legal-assistant/incoming/`，确认任务结束后可删除对应目录里的 `image.tar.gz` 和 `deploy.sh`，成功发布的上传包会自动清理。
+若当前容器已验证正常，则只删除已停止的 `legal-assistant-previous`。发布成功后会自动清理上传目录。任务中断或清理失败时，上传文件可能留在 `/opt/legal-assistant/incoming/`。确认任务已结束后，可删除对应目录里的 `source.tar.gz`、`deploy.sh` 和临时 `runtime.env`，旧版任务遗留的镜像包名为 `image.tar.gz`。
 
 参考：[GitHub Actions 触发条件](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)、[GitHub Secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)、[Docker run](https://docs.docker.com/reference/cli/docker/container/run/)。
