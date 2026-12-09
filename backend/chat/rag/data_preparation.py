@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 
 from dotenv import load_dotenv
+
 load_dotenv()
 
 
@@ -25,13 +26,14 @@ BOUNDARY_PATTERN = re.compile(
     re.MULTILINE,
 )
 
+
 class DataPreparationModule:
     """数据准备模块 - 负责数据加载， 清洗和预处理"""
+
     def __init__(self, data_path: str):
         self.data_path = data_path
         self.raw_documents: List[Document] = []
         self.chunks: List[Document] = []
-
 
     def load_pdfs(self) -> List[Document]:
         """加载PDF文件"""
@@ -75,13 +77,11 @@ class DataPreparationModule:
                     continue
 
                 end = (
-                    boundaries[i + 1].start()
-                    if i + 1 < len(boundaries)
-                    else len(text)
+                    boundaries[i + 1].start() if i + 1 < len(boundaries) else len(text)
                 )
                 chunks.append(
                     Document(
-                        page_content=text[match.start():end].strip(),
+                        page_content=text[match.start() : end].strip(),
                         metadata={
                             # "source": pdf_path,
                             # "law_name": law_name,
