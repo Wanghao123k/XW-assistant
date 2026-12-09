@@ -12,8 +12,10 @@ logger = logging.getLogger(__name__)
 from pathlib import Path
 from langchain_huggingface import HuggingFaceEmbeddings
 
+
 class IndexConstructionModule:
     """索引构建模块 - 负责向量化和索引构建"""
+
     def __init__(
         self,
         model_name: str = "BAAI/bge-base-zh-v1.5",
@@ -25,16 +27,14 @@ class IndexConstructionModule:
         self.vectorstore = None
         self.setup_embeddings()
 
-
     def setup_embeddings(self):
         """初始化嵌入模型"""
         self.embeddings = HuggingFaceEmbeddings(
             model_name=self.model_name,
-            model_kwargs={'device': 'cpu'},
-            encode_kwargs={'normalize_embeddings': True},
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
             cache_folder=str(Path(__file__).resolve().parents[0] / "huggingface"),
         )
-
 
     def build_vector_index(self, chunks: List[Document]) -> FAISS:
         """构建向量索引"""
@@ -93,19 +93,3 @@ class IndexConstructionModule:
             raise ValueError("请先构建或加载索引")
 
         return self.vectorstore.similarity_search(query, k=k)
-
-from rag.data_preparation import DataPreparationModule
-from config import DEFAULT_CONFIG
-index = IndexConstructionModule(index_save_path=DEFAULT_CONFIG.index_save_path)
-data = DataPreparationModule(data_path=DEFAULT_CONFIG.data_path)
-
-data.load_pdfs()
-for data_i in data.chunk_pdf_documents():
-    print(data_i)
-    print("=========")
-
-
-index.build_vector_index(chunks=data.chunks)
-index.save_index()
-for index_i in index.similarity_search("第三十七条法规"):
-    print(index_i)

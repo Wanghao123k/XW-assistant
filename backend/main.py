@@ -20,9 +20,11 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
 from backend.chat.router import router as chat_router
-from backend.config import DATABASE_URL, REDIS_URL
+from backend.config import DATABASE_URL, LLM_API_KEY, REDIS_URL
 from backend.db import create_db_engine
 from backend.frontend import mount_frontend
+from backend.llm import get_chat_model
+from backend.protected_api import protected_router
 from backend.users.router import AUTH_HEADERS, require_page_user, require_user
 from backend.users.router import router as users_router
 
@@ -50,6 +52,8 @@ async def lifespan(app: FastAPI):
                     socket_connect_timeout=2,
                 )
             )
+        if LLM_API_KEY:
+            get_chat_model()
         yield
 
 
@@ -62,6 +66,7 @@ app = FastAPI(
 )
 app.include_router(users_router)
 app.include_router(chat_router)
+app.include_router(protected_router)
 mount_frontend(app)
 
 

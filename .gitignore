@@ -9,5 +9,5 @@ __pycache__/
 /learn/rag/C3/faiss_index_store/
 /volumes/
 /learn/rag/C8/vector_index/
-/rag/vector_index/
-/rag/huggingface/
+/backend/chat/rag/vector_index/
+/backend/chat/rag/huggingface/

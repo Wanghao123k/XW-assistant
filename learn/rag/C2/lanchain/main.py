@@ -1,11 +1,11 @@
 from dotenv import load_dotenv
-from langchain.text_splitter import CharacterTextSplitter, RecursiveCharacterTextSplitter
 from langchain_community.document_loaders import TextLoader
 from langchain_experimental.text_splitter import SemanticChunker
 from pathlib import Path
 
 # from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_text_splitters import CharacterTextSplitter, RecursiveCharacterTextSplitter
 script_path = Path(__file__).resolve()
 env_path = script_path.parents[3] / ".env"
 load_dotenv(env_path)

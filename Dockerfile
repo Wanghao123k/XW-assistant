@@ -19,6 +19,10 @@ WORKDIR /app
 RUN pip install --no-cache-dir \
     alembic==1.20.1 \
     fastapi==0.141.1 \
+    langchain-core==1.9.2 \
+    langchain-openai==1.1.9 \
+    langgraph==1.3.0 \
+    openai==1.109.1 \
     'psycopg[binary]==3.3.9' \
     'pwdlib[argon2]==0.4.2' \
     pydantic==2.11.10 \

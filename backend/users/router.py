@@ -65,12 +65,14 @@ def require_user(request: Request) -> User:
     return user
 
 
-def require_page_user(request: Request) -> None:
-    if get_current_user(request) is None:
+def require_page_user(request: Request) -> User:
+    user = get_current_user(request)
+    if user is None:
         root_path = request.scope.get("root_path", "").rstrip("/")
         raise HTTPException(
             status_code=303, headers={**AUTH_HEADERS, "Location": f"{root_path}/login"}
         )
+    return user
 
 
 Db = Annotated[Session, Depends(get_db)]

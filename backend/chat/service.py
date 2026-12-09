@@ -1,8 +1,12 @@
+from backend.chat.graph import chat_graph
 from backend.chat.schemas import ChatRequest
-
-PLACEHOLDER_REPLY = "啊吧啊吧"
 
 
 def run_agent(request: ChatRequest) -> str:
-    # 保留占位回复，后续在这里接入模型。
-    return PLACEHOLDER_REPLY
+    result = chat_graph.invoke(
+        {"messages": [message.model_dump() for message in request.messages]}
+    )
+    reply = result["messages"][-1].text
+    if not reply.strip():
+        raise RuntimeError("模型未返回文本回复")
+    return reply
