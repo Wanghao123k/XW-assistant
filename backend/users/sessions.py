@@ -3,7 +3,7 @@ from secrets import token_urlsafe
 
 from redis import Redis
 
-from backend.config import SESSION_KEY_PREFIX, SESSION_TTL_SECONDS
+from backend.core.config import SESSION_KEY_PREFIX, SESSION_TTL_SECONDS
 
 
 def session_key(token: str) -> str:

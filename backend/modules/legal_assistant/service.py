@@ -1,5 +1,5 @@
-from backend.chat.graph import chat_graph
-from backend.chat.schemas import ChatRequest
+from backend.modules.legal_assistant.graph import chat_graph
+from backend.modules.legal_assistant.schemas import ChatRequest
 
 
 def run_agent(request: ChatRequest) -> str:

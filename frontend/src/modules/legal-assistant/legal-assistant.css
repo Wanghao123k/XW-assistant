@@ -1,122 +1,6 @@
-@import "./theme.css";
-
-.app {
-  --page-gutter: 16px;
+.legal-assistant {
   --section-padding: 16px;
   --section-gap: 24px;
-  max-inline-size: calc(1040px + 2 * var(--page-gutter));
-  margin-inline: auto;
-  padding: 16px var(--page-gutter) max(24px, env(safe-area-inset-bottom));
-}
-
-.topbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin-block-end: var(--section-gap);
-}
-
-.wordmark {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-.wordmark-icon {
-  display: grid;
-  flex: none;
-  inline-size: 40px;
-  block-size: 40px;
-  place-items: center;
-  border: 2px solid var(--color-ink);
-  border-radius: 12px;
-  background: var(--color-yellow);
-  font-size: 18px;
-}
-
-.account {
-  display: flex;
-  min-inline-size: 0;
-  align-items: center;
-  gap: 8px 12px;
-}
-
-.account-name {
-  max-inline-size: 24ch;
-  color: var(--color-muted);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.account-name:empty {
-  display: none;
-}
-
-.secondary-button,
-.suggestions button {
-  min-inline-size: 44px;
-  min-block-size: 44px;
-  border: 1px solid var(--color-control-border);
-  border-radius: 12px;
-  padding: 8px 12px;
-  background: var(--color-surface);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.5;
-}
-
-.secondary-button:hover:not(:disabled),
-.suggestions button:hover:not(:disabled) {
-  background: var(--color-brand-soft);
-}
-
-.secondary-button:active:not(:disabled),
-.suggestions button:active:not(:disabled) {
-  border-color: var(--color-ink);
-}
-
-.secondary-button:disabled,
-.suggestions button:disabled {
-  cursor: default;
-  color: var(--color-muted);
-  background: var(--color-disabled);
-}
-
-.account .secondary-button {
-  flex: none;
-}
-
-.session-status {
-  display: grid;
-  justify-items: start;
-  gap: 12px;
-  max-inline-size: 32rem;
-  margin: 40px auto;
-  margin-inline: max(16px, calc((100% - 32rem) / 2));
-  padding: 16px;
-  border: 2px solid var(--color-ink);
-  border-radius: 16px;
-  background: var(--color-surface);
-}
-
-.session-status p {
-  margin: 0;
-  line-height: 1.75;
-  overflow-wrap: anywhere;
-}
-
-@media (scripting: none) {
-  #session-error {
-    display: none;
-  }
 }
 
 .welcome {
@@ -393,10 +277,6 @@
   background: var(--color-error-bg);
 }
 
-.topbar + .chat-error:not(:empty) {
-  margin-block-end: 16px;
-}
-
 .chat-notice {
   margin-block-start: 16px;
   border-radius: 12px;
@@ -409,10 +289,8 @@
 }
 
 @media (min-width: 640px) {
-  .app {
-    --page-gutter: 24px;
+  .legal-assistant {
     --section-padding: 24px;
-    padding-block-start: 24px;
   }
 
   .welcome-hero {
@@ -605,10 +483,8 @@
 }
 
 @media (min-width: 1024px) {
-  .app {
-    --page-gutter: 32px;
+  .legal-assistant {
     --section-gap: 28px;
-    padding-block-start: 28px;
   }
 
   .welcome-hero {

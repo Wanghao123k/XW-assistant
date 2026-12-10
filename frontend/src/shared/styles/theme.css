@@ -88,6 +88,33 @@ button {
   box-shadow: none;
 }
 
+.secondary-button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  border: 1px solid var(--color-control-border);
+  border-radius: 12px;
+  padding: 8px 12px;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.secondary-button:hover:not(:disabled) {
+  background: var(--color-brand-soft);
+}
+
+.secondary-button:active:not(:disabled) {
+  border-color: var(--color-ink);
+}
+
+.secondary-button:disabled {
+  cursor: default;
+  color: var(--color-muted);
+  background: var(--color-disabled);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .primary-button {
     transition: none;

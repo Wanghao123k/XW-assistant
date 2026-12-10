@@ -4,7 +4,7 @@ from getpass import getpass
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
-from backend.db import create_db_engine
+from backend.core.db import create_db_engine
 from backend.users.schemas import UserCreate
 from backend.users.service import UsernameTaken, create_user
 

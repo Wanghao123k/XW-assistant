@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy import DateTime, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
-from backend.db import Base
+from backend.core.db import Base
 
 USERNAME_CONSTRAINT = "uq_users_username"
 

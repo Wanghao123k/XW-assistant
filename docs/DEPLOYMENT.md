@@ -132,7 +132,7 @@ git push origin master
 
 GitHub Actions 将对应提交的 Dockerfile 和应用构建文件打成源码包，并在日志中记录包大小。ECS 收到源码后直接构建应用镜像，后续发布可复用已有的 Docker 构建缓存。首次构建或基础镜像、依赖变更时，下载耗时取决于 ECS 到相应软件源的网络，构建也会占用 ECS 的 CPU、内存和磁盘。
 
-首次部署成功后，在 ECS 上运行以下命令创建账号。通过站点首页跳转到登录页，登录后发送一条消息检查聊天功能。通过 HTTPS 提供站点时，设置 `SESSION_COOKIE_SECURE=true`。
+两个模块由同一个应用容器和站点提供，共用 `/login` 和账号会话。首次部署成功后，在 ECS 上运行以下命令创建账号。从首页登录后，发送一条消息检查法律助手，再通过顶部导航切换到声乐教练，确认同一会话可访问 `/vocal-coach`。通过 HTTPS 提供站点时，设置 `SESSION_COOKIE_SECURE=true`。 [项目目录与路由](ARCHITECTURE.md)
 
 ```bash
 docker exec -it legal-assistant python -m backend.users.create_user alice --display-name Alice

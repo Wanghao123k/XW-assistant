@@ -1,20 +1,20 @@
-from pathlib import Path
-
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from redis.exceptions import RedisError
 from sqlalchemy.exc import OperationalError
 
+from backend.core.config import ROOT
 from backend.users.router import (
     AuthStoreUnconfigured,
     get_current_user,
     require_page_user,
 )
 
-FRONTEND_DIR = Path(__file__).resolve().parents[1] / "frontend"
+FRONTEND_DIR = ROOT / "frontend"
 DIST_DIR = FRONTEND_DIR / "dist"
 HEADERS = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+VOCAL_COACH_PATH = "/vocal-coach"
 
 router = APIRouter(include_in_schema=False)
 
@@ -26,13 +26,36 @@ def frontend_page(filename: str) -> FileResponse:
     return FileResponse(page, headers=HEADERS)
 
 
+def require_vocal_coach_user(request: Request) -> None:
+    try:
+        require_page_user(request)
+    except HTTPException as exc:
+        if exc.status_code != 303 or exc.headers is None:
+            raise
+        headers = {
+            **exc.headers,
+            "Location": f"{exc.headers['Location']}?next={VOCAL_COACH_PATH}",
+        }
+        raise HTTPException(status_code=303, headers=headers) from exc
+
+
 @router.api_route(
     "/", methods=["GET", "HEAD"], dependencies=[Depends(require_page_user)]
 )
 @router.api_route(
     "/index.html", methods=["GET", "HEAD"], dependencies=[Depends(require_page_user)]
 )
-def chat_page() -> FileResponse:
+@router.api_route(
+    VOCAL_COACH_PATH,
+    methods=["GET", "HEAD"],
+    dependencies=[Depends(require_vocal_coach_user)],
+)
+@router.api_route(
+    f"{VOCAL_COACH_PATH}/",
+    methods=["GET", "HEAD"],
+    dependencies=[Depends(require_vocal_coach_user)],
+)
+def workspace_page() -> FileResponse:
     return frontend_page("index.html")
 
 
@@ -45,7 +68,14 @@ def login_page(request: Request) -> Response:
         user = None
     if user is not None:
         root_path = request.scope.get("root_path", "").rstrip("/")
-        return RedirectResponse(f"{root_path}/", status_code=303, headers=HEADERS)
+        destination = (
+            VOCAL_COACH_PATH
+            if request.query_params.getlist("next") == [VOCAL_COACH_PATH]
+            else "/"
+        )
+        return RedirectResponse(
+            f"{root_path}{destination}", status_code=303, headers=HEADERS
+        )
     return frontend_page("login.html")
 
 

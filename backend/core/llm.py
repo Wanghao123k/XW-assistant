@@ -2,7 +2,7 @@ from threading import Lock
 
 from langchain_openai import ChatOpenAI
 
-from backend.config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
+from backend.core.config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
 
 
 _model: ChatOpenAI | None = None

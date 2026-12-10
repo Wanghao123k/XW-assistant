@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from backend.chat.schemas import ChatReply, ChatRequest
-from backend.chat.service import run_agent
+from backend.modules.legal_assistant.schemas import ChatReply, ChatRequest
+from backend.modules.legal_assistant.service import run_agent
 from backend.users.router import require_same_origin, require_user
 
 logger = logging.getLogger(__name__)

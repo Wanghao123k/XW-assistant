@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, reactive, ref } from "vue";
+import { loginDestination } from "../shared/navigation";
 
 type LoginField = "username" | "password";
 
@@ -65,7 +66,7 @@ async function submitLogin() {
       response.headers.get("content-type")?.includes("application/json")
     ) {
       await response.json();
-      window.location.replace("/");
+      window.location.replace(loginDestination(window.location.search));
     } else {
       formError.value = "登录服务暂不可用，请稍后重试。";
     }
@@ -83,17 +84,15 @@ async function submitLogin() {
 <template>
   <main class="login-page">
     <div class="login-layout">
-      <section class="login-brand" aria-label="法律助手小王">
+      <section class="login-brand" aria-label="小王助手">
         <div class="login-brand__wordmark">
           <span class="login-brand__symbol" aria-hidden="true"></span>
-          <span>法律助手小王</span>
+          <span>小王助手</span>
         </div>
 
         <div class="login-brand__copy">
-          <p class="login-brand__title">让法律问题，<br />有个清楚的答案。</p>
-          <p class="login-brand__description">
-            查询法律知识，理清问题和下一步。
-          </p>
+          <p class="login-brand__title">法律助手与声乐教练</p>
+          <p class="login-brand__description">登录后即可在两个模块间切换。</p>
         </div>
 
         <div class="login-illustration" aria-hidden="true">

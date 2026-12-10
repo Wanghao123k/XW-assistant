@@ -1,6 +1,6 @@
 from langgraph.graph import END, START, MessagesState, StateGraph
 
-from backend.llm import get_chat_model
+from backend.core.llm import get_chat_model
 
 
 def generate_reply(state: MessagesState) -> MessagesState:

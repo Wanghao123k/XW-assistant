@@ -1,7 +1,7 @@
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import DeclarativeBase
 
-from backend.config import DATABASE_URL
+from backend.core.config import DATABASE_URL
 
 
 class Base(DeclarativeBase):

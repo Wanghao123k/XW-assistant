@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from redis import Redis
 from sqlalchemy.orm import Session
 
-from backend.config import APP_ORIGIN, SESSION_COOKIE_SECURE, SESSION_TTL_SECONDS
+from backend.core.config import APP_ORIGIN, SESSION_COOKIE_SECURE, SESSION_TTL_SECONDS
 from backend.users import service, sessions
 from backend.users.models import User
 from backend.users.schemas import LoginIn, UserOut

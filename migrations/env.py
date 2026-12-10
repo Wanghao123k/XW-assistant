@@ -1,7 +1,7 @@
 from alembic import context
 from sqlalchemy import create_engine, pool
 
-from backend.config import DATABASE_URL
+from backend.core.config import DATABASE_URL
 from backend.users.models import User
 
 target_metadata = User.metadata
