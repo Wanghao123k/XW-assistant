@@ -1,15 +1,12 @@
+import logging
 import re
 from pathlib import Path
-
-from dotenv import load_dotenv
-
-load_dotenv()
-
-
-import logging
 from typing import List
-from langchain_core.documents import Document
+
 from langchain_community.document_loaders import PyPDFLoader
+from langchain_core.documents import Document
+
+from .config import DEFAULT_CONFIG
 
 logger = logging.getLogger(__name__)
 NUMBER = r"[零〇一二三四五六七八九十百千万两0-9０-９]+"
@@ -30,7 +27,7 @@ BOUNDARY_PATTERN = re.compile(
 class DataPreparationModule:
     """数据准备模块 - 负责数据加载， 清洗和预处理"""
 
-    def __init__(self, data_path: str):
+    def __init__(self, data_path: str = DEFAULT_CONFIG.data_path):
         self.data_path = data_path
         self.raw_documents: List[Document] = []
         self.chunks: List[Document] = []

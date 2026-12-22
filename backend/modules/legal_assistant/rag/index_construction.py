@@ -1,16 +1,11 @@
-import logging
+from pathlib import Path
 from typing import List
 
-from dotenv import load_dotenv
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
-
-load_dotenv()
-
-logger = logging.getLogger(__name__)
-
-from pathlib import Path
 from langchain_huggingface import HuggingFaceEmbeddings
+
+from .config import DEFAULT_CONFIG
 
 
 class IndexConstructionModule:
@@ -18,11 +13,13 @@ class IndexConstructionModule:
 
     def __init__(
         self,
-        model_name: str = "BAAI/bge-base-zh-v1.5",
-        index_save_path: str = "./vector_index",
+        model_name: str = DEFAULT_CONFIG.embedding_model,
+        index_save_path: str = DEFAULT_CONFIG.index_save_path,
+        model_cache_path: str = DEFAULT_CONFIG.model_cache_path,
     ):
         self.model_name = model_name
         self.index_save_path = index_save_path
+        self.model_cache_path = model_cache_path
         self.embeddings = None
         self.vectorstore = None
         self.setup_embeddings()
@@ -33,7 +30,7 @@ class IndexConstructionModule:
             model_name=self.model_name,
             model_kwargs={"device": "cpu"},
             encode_kwargs={"normalize_embeddings": True},
-            cache_folder=str(Path(__file__).resolve().parents[0] / "huggingface"),
+            cache_folder=self.model_cache_path,
         )
 
     def build_vector_index(self, chunks: List[Document]) -> FAISS:

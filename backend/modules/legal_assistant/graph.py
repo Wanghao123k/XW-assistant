@@ -1,15 +1,12 @@
-from langgraph.graph import END, START, MessagesState, StateGraph
+"""组装并编译法律助手的对话图。"""
 
-from backend.core.llm import get_chat_model
+from langgraph.graph import END, START, StateGraph
 
-
-def generate_reply(state: MessagesState) -> MessagesState:
-    reply = get_chat_model().invoke(state["messages"])
-    return {"messages": [reply]}
-
+from .response.generate import generate_reply
+from .state import LegalAssistantState
 
 chat_graph = (
-    StateGraph(MessagesState)
+    StateGraph(LegalAssistantState)
     .add_node("generate_reply", generate_reply)
     .add_edge(START, "generate_reply")
     .add_edge("generate_reply", END)

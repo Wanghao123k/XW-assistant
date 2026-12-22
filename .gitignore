@@ -11,3 +11,6 @@ __pycache__/
 /learn/rag/C8/vector_index/
 /backend/**/rag/vector_index/
 /backend/**/rag/huggingface/
+/data/legal_assistant/processed/
+/data/legal_assistant/vector_index/
+/data/legal_assistant/models/
