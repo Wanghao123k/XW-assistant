@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import List
 
+from huggingface_hub import snapshot_download
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -16,19 +17,28 @@ class IndexConstructionModule:
         model_name: str = DEFAULT_CONFIG.embedding_model,
         index_save_path: str = DEFAULT_CONFIG.index_save_path,
         model_cache_path: str = DEFAULT_CONFIG.model_cache_path,
+        *,
+        local_files_only: bool = False,
     ):
         self.model_name = model_name
         self.index_save_path = index_save_path
         self.model_cache_path = model_cache_path
+        self.local_files_only = local_files_only
         self.embeddings = None
         self.vectorstore = None
         self.setup_embeddings()
 
     def setup_embeddings(self):
         """初始化嵌入模型"""
+        model = self.model_name
+        if self.local_files_only and not Path(model).is_dir():
+            # 使用本地目录，避免加载分词器时向远端查询可选配置。
+            model = snapshot_download(
+                model, cache_dir=self.model_cache_path, local_files_only=True
+            )
         self.embeddings = HuggingFaceEmbeddings(
-            model_name=self.model_name,
-            model_kwargs={"device": "cpu"},
+            model_name=model,
+            model_kwargs={"device": "cpu", "local_files_only": self.local_files_only},
             encode_kwargs={"normalize_embeddings": True},
             cache_folder=self.model_cache_path,
         )
@@ -54,9 +64,6 @@ class IndexConstructionModule:
         if not self.vectorstore:
             raise ValueError("请先构建向量索引")
 
-        # 确保保存目录在
-        Path(self.index_save_path).mkdir(parents=True, exist_ok=True)
-
         self.vectorstore.save_local(self.index_save_path)
 
     def load_index(self):
@@ -70,7 +77,7 @@ class IndexConstructionModule:
         self.vectorstore = FAISS.load_local(
             self.index_save_path,
             self.embeddings,
-            # 允许使用 Python 的 pickle 加载之前保存的对象。
+            # 仅加载本项目离线构建的可信索引，文档元数据使用 pickle 保存。
             allow_dangerous_deserialization=True,
         )
         return self.vectorstore
@@ -90,3 +97,21 @@ class IndexConstructionModule:
             raise ValueError("请先构建或加载索引")
 
         return self.vectorstore.similarity_search(query, k=k)
+
+
+def build_index() -> None:
+    """离线读取法律 PDF 并保存索引，避免在聊天请求中下载模型和向量化全文。"""
+    from .data_preparation import DataPreparationModule
+
+    preparation = DataPreparationModule()
+    if not preparation.load_pdfs():
+        raise ValueError(f"未能从 {preparation.data_path} 读取法律 PDF")
+    chunks = preparation.chunk_pdf_documents()
+    index = IndexConstructionModule()
+    index.build_vector_index(chunks)
+    index.save_index()
+    print(f"已将 {len(chunks)} 条法条写入 {index.index_save_path}")
+
+
+if __name__ == "__main__":
+    build_index()

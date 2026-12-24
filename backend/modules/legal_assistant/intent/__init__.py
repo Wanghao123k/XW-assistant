@@ -1,4 +1,4 @@
-"""法律助手意图识别。条件路由尚未接入对话图。"""
+"""法律助手意图识别与条件路由。"""
 
 from ..state import IntentResult
 from .prompt_intent import classify_intent

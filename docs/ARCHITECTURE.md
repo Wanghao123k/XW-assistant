@@ -55,16 +55,30 @@ backend/modules/legal_assistant/
 ├── state.py                      # LegalAssistantState 和 IntentResult
 ├── intent/
 │   ├── prompt_intent.py          # 意图识别提示词和模型调用
-│   └── routing.py                # 意图识别节点和待实现的条件路由
+│   └── routing.py                # 意图识别节点和条件路由
 ├── response/
-│   └── generate.py               # 生成对话回复
+│   ├── clarification.py          # 追问缺失信息
+│   ├── fallback.py               # 处理超出范围的请求
+│   └── generate.py               # 结合本轮参考法条生成回复
 └── rag/
     ├── config.py                 # 知识库配置和数据路径
     ├── data_preparation.py       # 读取 PDF、按法条分块
     ├── index_construction.py     # 向量索引构建、加载和相似度查询
-    └── retrieval.py              # 预留在线检索节点
+    └── retrieval.py              # 在线检索节点，按进程复用模型和索引
 ```
 
-当前对话图只执行 `START → generate_reply → END`。意图识别和知识库检索尚未接入。图状态初始只需要 `messages`，其余字段均为可选。
+对话图从 `messages` 开始识别意图。法律咨询和法条查询经过 `retrieve_documents → generate_reply`，闲聊直接生成回复。信息不足或意图不明时追问，超出范围时返回引导语。
 
-知识库配置以仓库根目录为基准解析相对路径。原始 PDF 放在 `data/legal_assistant/raw/`。同级的 `vector_index/` 和 `models/` 分别用于存放本地索引和模型缓存，按需生成，不提交到 Git。
+### 本地法律知识库
+
+把 PDF 放在 `data/legal_assistant/raw/`，文件名用法律名称，例如 `民法典.pdf`。在仓库根目录运行以下命令，首次运行会下载嵌入模型。
+
+```powershell
+uv run python -m backend.modules.legal_assistant.rag.index_construction
+```
+
+命令按条文分块，将 FAISS 索引和模型缓存分别保存到同级的 `vector_index/` 和 `models/`，两者都不提交到 Git。索引包含 pickle 数据，只使用自己构建的可信文件。修改 PDF 或嵌入模型后，重新运行建库命令并重启后端。
+
+检索优先使用结合上文改写的问题，否则使用最后一条用户消息。指定条号时按法律名称和条号精确查找，例如“民法典第五百七十七条”和“民法典第577条”可查到同一条。未指定条号时使用 FAISS 语义检索。结果最多取 `DEFAULT_CONFIG.top_k` 条（默认 3 条），写入 `documents`，仅在当次生成时作为参考。
+
+后端从本地缓存加载嵌入模型。缺少索引或模型缓存时，检索节点记录日志并返回空列表，提示模型说明资料不足。当前精简 Docker 镜像未包含 RAG 依赖、索引或模型缓存。

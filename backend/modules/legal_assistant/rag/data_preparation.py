@@ -3,7 +3,6 @@ import re
 from pathlib import Path
 from typing import List
 
-from langchain_community.document_loaders import PyPDFLoader
 from langchain_core.documents import Document
 
 from .config import DEFAULT_CONFIG
@@ -11,12 +10,14 @@ from .config import DEFAULT_CONFIG
 logger = logging.getLogger(__name__)
 NUMBER = r"[零〇一二三四五六七八九十百千万两0-9０-９]+"
 SPACE = r"[ \t\u3000]*"  # 水平空白，不包含换行
+ARTICLE_PATTERN = re.compile(
+    rf"第{SPACE}{NUMBER}{SPACE}条(?:{SPACE}之{SPACE}{NUMBER})?"
+)
 # 按法律条文分块，换行和 PDF 分页符均可作为标题边界
 BOUNDARY_PATTERN = re.compile(
     rf"(?:^|\f){SPACE}(?:"
     # 法条标题，同时支持“第十条之一”
-    rf"(?P<article>第{SPACE}{NUMBER}{SPACE}条"
-    rf"(?:{SPACE}之{SPACE}{NUMBER})?)"
+    rf"(?P<article>{ARTICLE_PATTERN.pattern})"
     # 编、章、节也作为边界，避免其标题混入上一条
     rf"|第{SPACE}{NUMBER}{SPACE}[编章节][^\n\f]*"
     rf")",
@@ -34,6 +35,8 @@ class DataPreparationModule:
 
     def load_pdfs(self) -> List[Document]:
         """加载PDF文件"""
+        from langchain_community.document_loaders import PyPDFLoader
+
         logger.info("Loading PDFs...")
 
         documents = []
@@ -59,6 +62,7 @@ class DataPreparationModule:
 
         chunks = []
         for raw_document in self.raw_documents:
+            law_name = Path(raw_document.metadata.get("source", "")).stem
             text = raw_document.page_content.replace("\r\n", "\n").replace("\r", "\n")
 
             boundaries = list(BOUNDARY_PATTERN.finditer(text))
@@ -80,8 +84,7 @@ class DataPreparationModule:
                     Document(
                         page_content=text[match.start() : end].strip(),
                         metadata={
-                            # "source": pdf_path,
-                            # "law_name": law_name,
+                            "law_name": law_name,
                             "article": re.sub(r"[ \t\u3000]+", "", article),
                         },
                     )

@@ -1,6 +1,6 @@
 """定义意图识别的提示词和模型调用入口。"""
 
-from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AnyMessage, SystemMessage
 
 if __name__ == "__main__" and not __package__:
     # 直接运行本文件时，让 Python 能找到项目根目录下的 backend。
@@ -37,12 +37,3 @@ def classify_intent(messages: list[AnyMessage]) -> IntentResult:
     if not isinstance(result, IntentResult):
         raise ValueError("模型未返回结构化的意图识别结果")
     return result
-
-
-if __name__ == "__main__":
-    # 修改这里的问题，直接测试意图识别。
-    question = "什么是民法典？"
-    result = classify_intent([HumanMessage(content=question)])
-
-    print("用户问题：", question)
-    print("识别结果：", result.model_dump_json(indent=2))

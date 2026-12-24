@@ -12,10 +12,15 @@ class IntentResult(BaseModel):
 
     intent: str = Field(
         description=(
-            "选择一个主要意图。small_talk 表示问候或询问助手能力，"
-            "legal_consultation 表示咨询法律知识或纠纷处理办法，"
-            "law_search 表示查找法条原文或法律依据，"
-            "out_of_scope 表示与法律助手无关的请求，unknown 表示意图仍不明确。"
+            "根据用户的主要诉求，只填写以下五个标签中的一个。\n"
+            "small_talk 仅问候、致谢、闲聊或询问助手能做什么。\n"
+            "legal_consultation 询问法律概念、条文含义、权利义务或纠纷处理办法，"
+            "例如“民法典第十条是什么意思？”\n"
+            "law_search 查找法条原文、条号或法律依据，"
+            "例如“民法典第十条的原文是什么？”\n"
+            "out_of_scope 提出了明确的请求，但与法律服务无关，例如“帮我写首诗”。\n"
+            "unknown 结合上下文仍无法判断用户想做什么。\n"
+            "意图明确但缺少必要信息时，保留该意图并将 need_clarification 设为 true。"
         ),
     )
     domain: str | None = Field(
