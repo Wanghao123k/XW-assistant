@@ -1,13 +1,40 @@
 <script setup lang="ts">
-import { onMounted, ref, useTemplateRef } from "vue";
+import { computed, onMounted, ref, useTemplateRef } from "vue";
 
 const emit = defineEmits<{ sessionExpired: [] }>();
 
 const workbenchUrl = "/api/yearly-scrapbook/workbench";
 const zipDownloadUrl = "/api/yearly-scrapbook/downloads/transparent-pngs.zip";
+const stickers48ZipUrl = "/api/yearly-scrapbook/downloads/stickers-48.zip";
+const catDogStickersZipUrl =
+  "/api/yearly-scrapbook/downloads/cat-dog-stickers-16.zip";
 const pptxDownloadUrl = `/api/yearly-scrapbook/files/${encodeURIComponent("2026年度可爱手账模板_可拆改分层版.pptx")}?download=1`;
-const overviewImageUrl = `/api/yearly-scrapbook/files/${encodeURIComponent("12个月手账模板总览预览.png")}`;
-const overviewDownloadUrl = `${overviewImageUrl}?download=1`;
+
+const previewSheets = [
+  {
+    id: "months",
+    buttonLabel: "12 个月模板总览",
+    caption: "12 个月手账默认配色与版式总览预览",
+    filename: "12个月手账模板总览预览.png",
+    src: `/api/yearly-scrapbook/files/${encodeURIComponent("12个月手账模板总览预览.png")}`,
+  },
+  {
+    id: "stickers48",
+    buttonLabel: "48 款贴纸总览",
+    caption: "手账贴纸素材包 48 款透明 PNG 总览预览",
+    filename: "贴纸素材包48款总览预览.png",
+    src: `/api/yearly-scrapbook/files/${encodeURIComponent("贴纸素材包48款总览预览.png")}`,
+  },
+  {
+    id: "catdog16",
+    buttonLabel: "16 款白猫与小狗贴纸预览",
+    caption: "白猫与线条小狗 16 款透明 PNG 贴纸预览",
+    filename: "白猫与线条小狗16款贴纸预览.png",
+    src: `/api/yearly-scrapbook/files/${encodeURIComponent("白猫与线条小狗16款贴纸预览.png")}`,
+  },
+] as const;
+
+type PreviewId = (typeof previewSheets)[number]["id"];
 
 const monthTemplates = Array.from({ length: 12 }, (_, index) => {
   const monthNumber = String(index + 1).padStart(2, "0");
@@ -26,7 +53,14 @@ const workbenchMounted = ref(false);
 const frameKey = ref(0);
 const errorMessage = ref("");
 const wideStage = ref(false);
-const showOverview = ref(false);
+const activePreviewId = ref<PreviewId | null>(null);
+const activePreview = computed(
+  () => previewSheets.find((item) => item.id === activePreviewId.value) ?? null,
+);
+
+function togglePreview(id: PreviewId) {
+  activePreviewId.value = activePreviewId.value === id ? null : id;
+}
 
 async function verifyAndLoadWorkbench() {
   workbenchState.value = "loading";
@@ -93,7 +127,7 @@ onMounted(() => {
         <h2 id="scrapbook-intro-title">2026 年度可爱手账拼贴工坊</h2>
         <p>
           支持 1 至 12
-          月照片批量套图、五套母版切换、马卡龙配色、手绘贴纸与便签自定义，可直接导出高清
+          月照片批量套图、五套母版切换、马卡龙配色、白猫与线条小狗等海量手绘贴纸及智能抠图白边贴纸制作，可直接导出高清
           JPG、无损 PNG 与透明镂空模板。
         </p>
       </div>
@@ -117,13 +151,13 @@ onMounted(() => {
           class="secondary-button scrapbook-link-button"
           href="#scrapbook-downloads"
         >
-          下载分层与相框模板
+          下载分层模板与贴纸包
         </a>
       </div>
     </section>
 
     <p class="scrapbook-notice" role="note">
-      提示：你在工作台调整的配色、文字、贴纸与版式会自动保存在当前浏览器本地，导出的图片直接保存到本地设备。
+      提示：你在工作台调整的配色、文字、贴纸与版式会自动保存在当前浏览器本地，导出的手账图片与自制抠图贴纸直接保存到本地设备。
     </p>
 
     <section
@@ -189,10 +223,12 @@ onMounted(() => {
     >
       <div class="scrapbook-downloads__header">
         <div>
-          <h2 id="scrapbook-downloads-title">配套分层模板与透明相框下载</h2>
+          <h2 id="scrapbook-downloads-title">
+            配套分层模板、贴纸素材包与透明相框下载
+          </h2>
           <p class="scrapbook-downloads__desc">
-            包含可拆改分层 PPTX 源文件、12 个月总览预览图以及 1 至 12
-            月独立透明相框 PNG 模板。
+            包含可拆改分层 PPTX 源文件、12 个月透明相框 PNG、48
+            款手账贴纸素材包及 16 款白猫与线条小狗透明贴纸包。
           </p>
         </div>
       </div>
@@ -214,34 +250,62 @@ onMounted(() => {
         </a>
         <a
           class="secondary-button scrapbook-link-button"
-          :href="overviewDownloadUrl"
-          download="12个月手账模板总览预览.png"
+          :href="stickers48ZipUrl"
+          download="2026年度手账_48款手账贴纸素材包_透明PNG.zip"
         >
-          下载 12 个月总览预览图
+          打包下载 48 款手账贴纸包 (.zip)
         </a>
-        <button
-          class="secondary-button"
-          type="button"
-          :aria-expanded="showOverview"
-          aria-controls="scrapbook-overview-panel"
-          @click="showOverview = !showOverview"
+        <a
+          class="secondary-button scrapbook-link-button"
+          :href="catDogStickersZipUrl"
+          download="2026年度手账_16款白猫与线条小狗贴纸包_透明PNG.zip"
         >
-          {{ showOverview ? "收起总览预览" : "查看 12 个月总览预览" }}
-        </button>
+          打包下载 16 款白猫与小狗贴纸 (.zip)
+        </a>
       </div>
 
-      <figure
-        v-if="showOverview"
-        id="scrapbook-overview-panel"
-        class="scrapbook-overview"
-      >
-        <img
-          :src="overviewImageUrl"
-          alt="2026 年度 12 个月手账模板总览预览"
-          loading="lazy"
-        />
-        <figcaption>12 个月手账默认配色与版式总览预览</figcaption>
-      </figure>
+      <div class="scrapbook-month-section">
+        <h3 class="scrapbook-month-title">素材总览图预览与下载</h3>
+        <div class="scrapbook-bundle-actions">
+          <button
+            v-for="sheet in previewSheets"
+            :key="sheet.id"
+            class="secondary-button"
+            type="button"
+            :aria-expanded="activePreviewId === sheet.id"
+            aria-controls="scrapbook-overview-panel"
+            @click="togglePreview(sheet.id)"
+          >
+            {{
+              activePreviewId === sheet.id
+                ? `收起${sheet.buttonLabel}`
+                : `查看${sheet.buttonLabel}`
+            }}
+          </button>
+        </div>
+
+        <figure
+          v-if="activePreview"
+          id="scrapbook-overview-panel"
+          class="scrapbook-overview"
+        >
+          <img
+            :src="activePreview.src"
+            :alt="activePreview.caption"
+            loading="lazy"
+          />
+          <figcaption class="scrapbook-overview__footer">
+            <span>{{ activePreview.caption }}</span>
+            <a
+              class="secondary-button scrapbook-link-button"
+              :href="`${activePreview.src}?download=1`"
+              :download="activePreview.filename"
+            >
+              下载该总览原图
+            </a>
+          </figcaption>
+        </figure>
+      </div>
 
       <div class="scrapbook-month-section">
         <h3 class="scrapbook-month-title">按月单独下载透明相框 PNG</h3>

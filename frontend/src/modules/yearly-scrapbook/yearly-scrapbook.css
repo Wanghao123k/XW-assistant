@@ -144,7 +144,7 @@
 .scrapbook-overview {
   display: grid;
   gap: 8px;
-  margin: 0;
+  margin: 12px 0 0;
   border: 1px solid var(--color-divider);
   border-radius: 12px;
   padding: 12px;
@@ -158,7 +158,12 @@
   border-radius: 8px;
 }
 
-.scrapbook-overview figcaption {
+.scrapbook-overview__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   color: var(--color-muted);
   font-size: 12px;
   line-height: 1.5;
