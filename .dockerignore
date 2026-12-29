@@ -17,6 +17,8 @@ frontend/**
 !frontend/vite.config.js
 !frontend/src/
 !frontend/src/**
+!frontend/yearly-scrapbook-2026/
+!frontend/yearly-scrapbook-2026/**
 **/.env*
 **/__pycache__
 **/*.py[cod]

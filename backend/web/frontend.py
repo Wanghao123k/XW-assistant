@@ -5,6 +5,11 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import OperationalError
 
 from backend.core.config import ROOT
+from backend.modules.yearly_scrapbook.access import SCRAPBOOK_PATH
+from backend.modules.yearly_scrapbook.router import (
+    can_access_yearly_scrapbook,
+    require_yearly_scrapbook_page_user,
+)
 from backend.users.router import (
     AuthStoreUnconfigured,
     get_current_user,
@@ -55,6 +60,16 @@ def require_vocal_coach_user(request: Request) -> None:
     methods=["GET", "HEAD"],
     dependencies=[Depends(require_vocal_coach_user)],
 )
+@router.api_route(
+    SCRAPBOOK_PATH,
+    methods=["GET", "HEAD"],
+    dependencies=[Depends(require_yearly_scrapbook_page_user)],
+)
+@router.api_route(
+    f"{SCRAPBOOK_PATH}/",
+    methods=["GET", "HEAD"],
+    dependencies=[Depends(require_yearly_scrapbook_page_user)],
+)
 def workspace_page() -> FileResponse:
     return frontend_page("index.html")
 
@@ -68,11 +83,14 @@ def login_page(request: Request) -> Response:
         user = None
     if user is not None:
         root_path = request.scope.get("root_path", "").rstrip("/")
-        destination = (
-            VOCAL_COACH_PATH
-            if request.query_params.getlist("next") == [VOCAL_COACH_PATH]
-            else "/"
-        )
+        next_targets = request.query_params.getlist("next")
+        next_target = next_targets[0] if len(next_targets) == 1 else ""
+        if next_target == VOCAL_COACH_PATH:
+            destination = VOCAL_COACH_PATH
+        elif next_target == SCRAPBOOK_PATH and can_access_yearly_scrapbook(user):
+            destination = SCRAPBOOK_PATH
+        else:
+            destination = "/"
         return RedirectResponse(
             f"{root_path}{destination}", status_code=303, headers=HEADERS
         )

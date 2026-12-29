@@ -15,7 +15,7 @@ def main() -> None:
     parser.add_argument("--display-name", required=True)
     args = parser.parse_args()
 
-    password = getpass("初始密码（至少 12 个字符）: ")
+    password = getpass("初始密码（至少 8 个字符）: ")
     if password != getpass("确认初始密码: "):
         raise SystemExit("两次输入的密码不一致")
     try:

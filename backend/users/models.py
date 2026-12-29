@@ -4,6 +4,7 @@ from sqlalchemy import DateTime, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.core.db import Base
+from backend.modules.yearly_scrapbook.access import allowed_modules_for_username
 
 USERNAME_CONSTRAINT = "uq_users_username"
 
@@ -19,3 +20,7 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+    @property
+    def modules(self) -> list[str]:
+        return allowed_modules_for_username(self.username)

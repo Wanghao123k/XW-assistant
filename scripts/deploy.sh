@@ -61,7 +61,10 @@ try:
         ("GET", "/index.html", 303, "/login"),
         ("GET", "/vocal-coach", 303, "/login?next=/vocal-coach"),
         ("GET", "/login?next=/vocal-coach", 200, None),
+        ("GET", "/yearly-scrapbook", 303, "/login?next=/yearly-scrapbook"),
+        ("GET", "/login?next=/yearly-scrapbook", 200, None),
         ("GET", "/api/users/me", 401, None),
+        ("GET", "/api/yearly-scrapbook/workbench", 401, None),
         ("POST", "/api/chat", 401, None),
     ):
         connection.request(method, path)

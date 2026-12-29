@@ -23,6 +23,7 @@ from backend.core.config import DATABASE_URL, LLM_API_KEY, REDIS_URL
 from backend.core.db import create_db_engine
 from backend.core.llm import get_chat_model
 from backend.modules.legal_assistant.router import router as legal_assistant_router
+from backend.modules.yearly_scrapbook.router import router as yearly_scrapbook_router
 from backend.users.router import AUTH_HEADERS, require_page_user, require_user
 from backend.users.router import router as users_router
 from backend.web.frontend import mount_frontend
@@ -66,6 +67,7 @@ app = FastAPI(
 )
 app.include_router(users_router)
 app.include_router(legal_assistant_router)
+app.include_router(yearly_scrapbook_router)
 app.include_router(protected_router)
 mount_frontend(app)
 

@@ -65,8 +65,8 @@ async function submitLogin() {
       response.ok &&
       response.headers.get("content-type")?.includes("application/json")
     ) {
-      await response.json();
-      window.location.replace(loginDestination(window.location.search));
+      const user = await response.json();
+      window.location.replace(loginDestination(window.location.search, user));
     } else {
       formError.value = "登录服务暂不可用，请稍后重试。";
     }

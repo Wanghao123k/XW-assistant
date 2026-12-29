@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  shallowRef,
+  watch,
+} from "vue";
 import {
   endSession,
   fetchCurrentUser,
@@ -7,16 +15,19 @@ import {
 } from "../auth/session";
 import LegalAssistantPage from "../modules/legal-assistant/LegalAssistantPage.vue";
 import VocalCoachPage from "../modules/vocal-coach/VocalCoachPage.vue";
+import YearlyScrapbookPage from "../modules/yearly-scrapbook/YearlyScrapbookPage.vue";
 import {
+  canUseModule,
   legalAssistant,
   moduleForPath,
-  vocalCoach,
-  workspaceModules,
+  visibleModulesForUser,
+  yearlyScrapbook,
   type WorkspaceModule,
 } from "../shared/navigation";
 
 const activeModule = shallowRef(moduleForPath(window.location.pathname));
 const user = shallowRef<CurrentUser | null>(null);
+const availableModules = computed(() => visibleModulesForUser(user.value));
 const confirmed = ref(false);
 const sessionFailed = ref(false);
 const signingOut = ref(false);
@@ -35,9 +46,24 @@ function goToLogin(expired = false) {
   const query = new URLSearchParams();
   if (expired) {
     query.set("expired", "1");
-    if (activeModule.value === vocalCoach) query.set("next", vocalCoach.path);
+    if (activeModule.value !== legalAssistant) {
+      query.set("next", activeModule.value.path);
+    }
   }
   window.location.replace(query.size ? `/login?${query}` : "/login");
+}
+
+function syncModule() {
+  const nextModule = moduleForPath(window.location.pathname, user.value);
+  if (
+    user.value &&
+    nextModule === legalAssistant &&
+    window.location.pathname !== legalAssistant.path &&
+    window.location.pathname !== "/index.html"
+  ) {
+    window.history.replaceState(null, "", legalAssistant.path);
+  }
+  activeModule.value = nextModule;
 }
 
 async function checkSession() {
@@ -54,6 +80,7 @@ async function checkSession() {
       return;
     }
     user.value = currentUser;
+    syncModule();
     confirmed.value = true;
   } catch {
     sessionFailed.value = true;
@@ -74,10 +101,6 @@ async function logout() {
   }
 }
 
-function syncModule() {
-  activeModule.value = moduleForPath(window.location.pathname);
-}
-
 async function openModule(event: MouseEvent, module: WorkspaceModule) {
   if (
     event.button !== 0 ||
@@ -89,7 +112,9 @@ async function openModule(event: MouseEvent, module: WorkspaceModule) {
     return;
   }
   event.preventDefault();
-  if (module === activeModule.value) return;
+  if (module === activeModule.value || !canUseModule(user.value, module)) {
+    return;
+  }
 
   window.history.pushState(null, "", module.path);
   syncModule();
@@ -143,7 +168,7 @@ onUnmounted(() => {
       </div>
       <nav class="workspace-nav" aria-label="功能模块">
         <a
-          v-for="module in workspaceModules"
+          v-for="module in availableModules"
           :key="module.path"
           :href="module.path"
           :aria-current="module === activeModule ? 'page' : undefined"
@@ -174,6 +199,13 @@ onUnmounted(() => {
     <KeepAlive>
       <LegalAssistantPage
         v-if="activeModule === legalAssistant"
+        @session-expired="goToLogin(true)"
+      />
+      <YearlyScrapbookPage
+        v-else-if="
+          activeModule === yearlyScrapbook &&
+          canUseModule(user, yearlyScrapbook)
+        "
         @session-expired="goToLogin(true)"
       />
       <VocalCoachPage v-else />

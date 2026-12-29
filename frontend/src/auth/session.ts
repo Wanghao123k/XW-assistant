@@ -1,4 +1,8 @@
-export type CurrentUser = { username: string; display_name: string };
+export type CurrentUser = {
+  username: string;
+  display_name: string;
+  modules: string[];
+};
 
 export async function fetchCurrentUser(): Promise<CurrentUser | null> {
   const response = await fetch("/api/users/me", {
@@ -15,7 +19,16 @@ export async function fetchCurrentUser(): Promise<CurrentUser | null> {
   ) {
     throw new Error("无法读取登录账号");
   }
-  return user;
+  const modules = Array.isArray(user.modules)
+    ? user.modules.filter(
+        (item: unknown): item is string => typeof item === "string",
+      )
+    : ["legal-assistant", "vocal-coach"];
+  return {
+    username: user.username,
+    display_name: user.display_name,
+    modules,
+  };
 }
 
 export async function endSession() {

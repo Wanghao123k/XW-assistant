@@ -6,6 +6,7 @@ import { defineConfig } from "vite";
 const backend = "http://127.0.0.1:8000";
 const proxy = { "/api": { target: backend, changeOrigin: false } };
 const vocalCoachPath = "/vocal-coach";
+const yearlyScrapbookPath = "/yearly-scrapbook";
 
 // 本地 Vite 也使用后端会话保护页面，同时保留模块热更新。
 function checkPageSession(server) {
@@ -24,8 +25,18 @@ function checkPageSession(server) {
     const isVocalCoach =
       normalizedPath === vocalCoachPath ||
       normalizedPath === `${vocalCoachPath}/`;
+    const isYearlyScrapbook =
+      normalizedPath === yearlyScrapbookPath ||
+      normalizedPath === `${yearlyScrapbookPath}/`;
+    const isScrapbookSource = pathname.startsWith("/yearly-scrapbook-2026");
+    if (isScrapbookSource) {
+      response.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+      response.end("请通过受保护接口访问该模块资源。");
+      return;
+    }
     const isWorkspace =
       isVocalCoach ||
+      isYearlyScrapbook ||
       pathname === "/" ||
       pathname === "/dist/" ||
       /\/index(?:\.html)?$/.test(pathname);
@@ -38,34 +49,59 @@ function checkPageSession(server) {
       return;
     }
 
-    const sessionStatus = await fetch(`${backend}/api/users/me`, {
+    const sessionResult = await fetch(`${backend}/api/users/me`, {
       headers: { Cookie: request.headers.cookie ?? "" },
       signal: AbortSignal.timeout(3_000),
     })
       .then(async (session) => {
-        await session.body?.cancel();
-        return session.status;
+        const user =
+          session.status === 200
+            ? await session.json().catch(() => null)
+            : null;
+        if (session.status !== 200) {
+          await session.body?.cancel();
+        }
+        return { status: session.status, user };
       })
-      .catch(() => 503);
+      .catch(() => ({ status: 503, user: null }));
+
+    const sessionStatus = sessionResult.status;
+    const canAccessScrapbook =
+      Array.isArray(sessionResult.user?.modules) &&
+      sessionResult.user.modules.includes("yearly-scrapbook");
 
     response.setHeader("Cache-Control", "no-store");
     if (isWorkspace && sessionStatus === 401) {
-      const location = isVocalCoach
-        ? `/login?next=${vocalCoachPath}`
-        : "/login";
+      let location = "/login";
+      if (isVocalCoach) location = `/login?next=${vocalCoachPath}`;
+      else if (isYearlyScrapbook)
+        location = `/login?next=${yearlyScrapbookPath}`;
       response.writeHead(303, { Location: location }).end();
+    } else if (
+      isYearlyScrapbook &&
+      sessionStatus === 200 &&
+      !canAccessScrapbook
+    ) {
+      response.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+      response.end("无权访问该模块");
     } else if (isLogin && sessionStatus === 200) {
       const destinations = url.searchParams.getAll("next");
-      const location =
-        destinations.length === 1 && destinations[0] === vocalCoachPath
-          ? vocalCoachPath
-          : "/";
+      let location = "/";
+      if (destinations.length === 1 && destinations[0] === vocalCoachPath) {
+        location = vocalCoachPath;
+      } else if (
+        destinations.length === 1 &&
+        destinations[0] === yearlyScrapbookPath &&
+        canAccessScrapbook
+      ) {
+        location = yearlyScrapbookPath;
+      }
       response.writeHead(303, { Location: location }).end();
     } else if (isWorkspace && sessionStatus !== 200) {
       response.writeHead(503, { "Content-Type": "text/plain; charset=utf-8" });
       response.end("登录服务暂不可用，请确认后端已启动后重试。");
     } else {
-      if (isLogin || isVocalCoach) {
+      if (isLogin || isVocalCoach || isYearlyScrapbook) {
         request.url = `${isLogin ? "/login.html" : "/index.html"}${url.search}`;
       }
       next();

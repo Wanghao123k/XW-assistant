@@ -14,7 +14,7 @@ DisplayName = Annotated[
 class UserCreate(BaseModel):
     username: Username
     display_name: DisplayName
-    password: SecretStr = Field(min_length=12, max_length=128)
+    password: SecretStr = Field(min_length=8, max_length=128)
 
 
 class LoginIn(BaseModel):
@@ -29,3 +29,4 @@ class UserOut(BaseModel):
     username: str
     display_name: str
     created_at: datetime
+    modules: list[str]
