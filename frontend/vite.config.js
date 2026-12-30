@@ -28,8 +28,12 @@ function checkPageSession(server) {
     const isYearlyScrapbook =
       normalizedPath === yearlyScrapbookPath ||
       normalizedPath === `${yearlyScrapbookPath}/`;
-    const isScrapbookSource = pathname.startsWith("/yearly-scrapbook-2026");
-    if (isScrapbookSource) {
+    // static 下的资源由后端鉴权分发，禁止 Vite 直接提供文件。
+    const isStaticSource =
+      pathname === "/static" ||
+      pathname.startsWith("/static/") ||
+      (pathname.startsWith("/@fs/") && pathname.includes("/static/"));
+    if (isStaticSource) {
       response.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
       response.end("请通过受保护接口访问该模块资源。");
       return;

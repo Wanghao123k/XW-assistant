@@ -16,7 +16,7 @@ from backend.modules.yearly_scrapbook.access import (
 from backend.users.models import User
 from backend.users.router import AUTH_HEADERS, require_page_user, require_user
 
-SCRAPBOOK_DIR = (ROOT / "frontend" / "yearly-scrapbook-2026").resolve()
+SCRAPBOOK_DIR = (ROOT / "frontend" / "static" / "yearly-scrapbook-2026").resolve()
 WORKBENCH_FILENAMES = ("打开我_一键套图做手账.html", "index.html")
 ZIP_BUNDLES = {
     "transparent-pngs.zip": (

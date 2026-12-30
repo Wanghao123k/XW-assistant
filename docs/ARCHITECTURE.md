@@ -18,7 +18,8 @@
 frontend/
 ├── index.html                    # 共用工作台入口
 ├── login.html                    # 共用登录入口
-├── yearly-scrapbook-2026/        # 年度手账纯前端工作台与分层模板资源（由后端鉴权分发）
+├── static/                       # 按模块存放静态资源，由后端鉴权分发
+│   └── yearly-scrapbook-2026/    # 年度手账工作台、模板、预览图和贴纸
 └── src/
     ├── app/                      # Vue 工作台、模块切换和会话状态
     ├── auth/                     # 登录页、查询会话和退出

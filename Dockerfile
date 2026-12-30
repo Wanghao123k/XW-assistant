@@ -37,7 +37,7 @@ COPY backend/ ./backend/
 COPY alembic.ini ./alembic.ini
 COPY migrations/ ./migrations/
 COPY --from=frontend-build /frontend/dist/ ./frontend/dist/
-COPY frontend/yearly-scrapbook-2026/ ./frontend/yearly-scrapbook-2026/
+COPY frontend/static/ ./frontend/static/
 
 USER app
 
