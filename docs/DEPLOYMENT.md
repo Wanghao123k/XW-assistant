@@ -37,7 +37,7 @@ install -d -m 700 -o deploy -g deploy /opt/legal-assistant
 |---|---|
 | `LLM_API_KEY` | 真实模型 API 密钥，必填 |
 | `LLM_BASE_URL` | 接口地址，例如 `https://api.deepseek.com/v1`；留空使用应用默认值 |
-| `LLM_MODEL` | 账号可用的模型名称；留空使用 `config.py` 的默认值 |
+| `LLM_MODEL` | 账号可用的模型名称，留空使用 `backend/core/config.py` 的默认值 |
 | `REDIS_URL` | 必填。ECS 上的 Redis Unix socket 地址，填 `unix:///run/xw-redis/redis.sock?db=0` |
 | `APP_ORIGIN` | 浏览器访问的站点源，例如 `https://assistant.example.com`。经代理部署且其请求协议或主机与浏览器不同的情况下填写 |
 | `SESSION_KEY_PREFIX` | 生产会话键前缀，可填 `xw-assistant:prod:session:` |
