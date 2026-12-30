@@ -91,6 +91,20 @@
         gap: 5px;
         font-family: inherit;
         user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+      .sr-file-input {
+        position: fixed;
+        left: -9999px;
+        top: 0;
+        width: 1px;
+        height: 1px;
+        opacity: 0.01;
+        overflow: hidden;
+        pointer-events: none;
+        z-index: -1;
       }
       .btn-primary {
         background: var(--accent);
@@ -733,16 +747,21 @@
           <option value="9:16">画幅 9:16 (1440×2560 抖音全屏竖版)</option>
           <option value="1:1">画幅 1:1 (1440×1440 拍立得方版)</option>
         </select>
-        <label class="btn-label btn-secondary">
+        <label
+          for="batchFileInput"
+          class="btn-label btn-secondary"
+          role="button"
+          tabindex="0"
+        >
           📂 批量导入本月照片
-          <input
-            type="file"
-            id="batchFileInput"
-            accept="image/*"
-            multiple
-            hidden
-          />
         </label>
+        <input
+          type="file"
+          id="batchFileInput"
+          class="sr-file-input"
+          accept="image/*"
+          multiple
+        />
         <button class="btn-primary" id="btnExportJpgTop">
           💾 保存本月图片
         </button>
@@ -810,11 +829,48 @@
           👆 <b>点击相框</b>选照片 · <b>按住拖动</b>调整照片构图 ·
           <b>点贴纸</b>可直接挪动贴纸
         </div>
+        <div
+          id="stageQuickUploadBar"
+          style="
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+          "
+        >
+          <label
+            for="singleSlotInput"
+            class="btn-label btn-secondary btn-sm"
+            id="btnQuickSlotUpload"
+            role="button"
+            tabindex="0"
+          >
+            📸 给相框 1 传照片/换图
+          </label>
+          <label
+            for="batchFileInput"
+            class="btn-label btn-outline btn-sm"
+            role="button"
+            tabindex="0"
+          >
+            📂 批量导入多张
+          </label>
+        </div>
         <div class="canvas-wrap">
           <canvas id="scrapbookCanvas" width="1440" height="1920"></canvas>
         </div>
-        <input type="file" id="singleSlotInput" accept="image/*" hidden />
-        <input type="file" id="customStickerInput" accept="image/*" hidden />
+        <input
+          type="file"
+          id="singleSlotInput"
+          class="sr-file-input"
+          accept="image/*"
+        />
+        <input
+          type="file"
+          id="customStickerInput"
+          class="sr-file-input"
+          accept="image/*"
+        />
       </main>
 
       <!-- Right: 4-Tab Full Customization Inspector -->
@@ -893,9 +949,15 @@
                   >相框 1 设置</span
                 >
                 <div style="display: flex; gap: 5px">
-                  <button class="btn-secondary btn-sm" id="btnUploadSlot">
+                  <label
+                    for="singleSlotInput"
+                    class="btn-label btn-secondary btn-sm"
+                    id="btnUploadSlot"
+                    role="button"
+                    tabindex="0"
+                  >
                     上传/换图
-                  </button>
+                  </label>
                   <button class="btn-outline btn-sm" id="btnClearOnePhoto">
                     清图
                   </button>
@@ -1277,9 +1339,12 @@
                 ➕ 生成贴纸
               </button>
             </div>
-            <button
-              class="btn-primary btn-sm"
+            <label
+              for="cutoutStudioFileInput"
+              class="btn-label btn-primary btn-sm"
               id="btnOpenCutoutStudio"
+              role="button"
+              tabindex="0"
               style="
                 width: 100%;
                 margin-top: 9px;
@@ -1289,21 +1354,24 @@
               "
             >
               ✂️ 照片抠图变贴纸工坊（手剪套索 / 魔棒 / 形状裁切）
-            </button>
+            </label>
             <input
               type="file"
               id="cutoutStudioFileInput"
+              class="sr-file-input"
               accept="image/*"
-              hidden
             />
 
-            <button
-              class="btn-secondary btn-sm"
+            <label
+              for="customStickerInput"
+              class="btn-label btn-secondary btn-sm"
               id="btnUploadCustomSticker"
+              role="button"
+              tabindex="0"
               style="width: 100%; margin-top: 6px; padding: 6px"
             >
               ⚡ 快速直传：透明PNG 或 纯白底表情包免弹窗直贴
-            </button>
+            </label>
             <div
               style="
                 display: flex;
@@ -1630,9 +1698,15 @@
             >
           </h2>
           <div style="display: flex; gap: 6px; flex-wrap: wrap">
-            <button class="btn-outline btn-sm" id="cmBtnChangeImg">
+            <label
+              for="cutoutStudioFileInput"
+              class="btn-label btn-outline btn-sm"
+              id="cmBtnChangeImg"
+              role="button"
+              tabindex="0"
+            >
               📂 换张图片
-            </button>
+            </label>
             <button class="btn-outline btn-sm" id="cmBtnUndo">
               ↩ 撤销上一步
             </button>
@@ -3422,12 +3496,20 @@
         });
 
         const slotEditorBox = document.getElementById("slotEditorBox");
+        const quickUploadBtn = document.getElementById("btnQuickSlotUpload");
         if (m.slots.length > 0) {
           slotEditorBox.style.display = "block";
           const sl = m.slots[state.selectedSlot];
           const ph = m.photos[state.selectedSlot];
           document.getElementById("curSlotTitle").textContent =
             `相框 ${state.selectedSlot + 1} 设置`;
+          if (quickUploadBtn) {
+            quickUploadBtn.style.display = "inline-flex";
+            quickUploadBtn.textContent =
+              ph && ph.img
+                ? `📸 更换相框 ${state.selectedSlot + 1} 照片`
+                : `📸 给相框 ${state.selectedSlot + 1} 传照片`;
+          }
           document.getElementById("zoomRow").style.display =
             ph && ph.img ? "flex" : "none";
           if (ph && ph.img) {
@@ -3447,6 +3529,7 @@
           document.getElementById("slotCaption").value = sl.caption || "";
         } else {
           slotEditorBox.style.display = "none";
+          if (quickUploadBtn) quickUploadBtn.style.display = "none";
         }
 
         // Tab 2: Master Style, Colors & Paper
@@ -6487,8 +6570,33 @@
       }
 
       let dragInfo = null;
+      let pendingEmptySlotTap = null;
+      let lastFilePickerTriggerAt = 0;
+
+      function triggerFileInput(inputEl) {
+        if (!inputEl) return;
+        const now = Date.now();
+        if (now - lastFilePickerTriggerAt < 450) return;
+        lastFilePickerTriggerAt = now;
+        inputEl.click();
+      }
+
+      document.addEventListener("keydown", (e) => {
+        const target = e.target;
+        if (
+          (e.key === "Enter" || e.key === " ") &&
+          target &&
+          target.tagName === "LABEL" &&
+          target.htmlFor
+        ) {
+          e.preventDefault();
+          const input = document.getElementById(target.htmlFor);
+          if (input) input.click();
+        }
+      });
 
       canvas.addEventListener("pointerdown", (e) => {
+        pendingEmptySlotTap = null;
         const pt = getCanvasPt(e);
         const m = curM();
 
@@ -6543,7 +6651,13 @@
                 origPanY: ph.panY || 0,
               };
             } else {
-              document.getElementById("singleSlotInput").click();
+              // Defer file picker .click() to touchend/click so iOS & iPadOS WebKit grants user activation.
+              pendingEmptySlotTap = {
+                slotIdx: slIdx,
+                clientX: e.clientX,
+                clientY: e.clientY,
+                moved: false,
+              };
             }
           }
           return;
@@ -6578,6 +6692,16 @@
       });
 
       canvas.addEventListener("pointermove", (e) => {
+        if (
+          pendingEmptySlotTap &&
+          !pendingEmptySlotTap.moved &&
+          Math.hypot(
+            e.clientX - pendingEmptySlotTap.clientX,
+            e.clientY - pendingEmptySlotTap.clientY,
+          ) > 12
+        ) {
+          pendingEmptySlotTap.moved = true;
+        }
         if (!dragInfo) return;
         const pt = getCanvasPt(e);
         const dx = pt.x - dragInfo.startX;
@@ -6629,6 +6753,25 @@
         if (dragInfo) {
           saveDesignToLocal();
           dragInfo = null;
+        }
+      });
+
+      canvas.addEventListener("pointercancel", () => {
+        dragInfo = null;
+        pendingEmptySlotTap = null;
+      });
+
+      canvas.addEventListener("touchend", () => {
+        if (pendingEmptySlotTap && !pendingEmptySlotTap.moved) {
+          pendingEmptySlotTap = null;
+          triggerFileInput(document.getElementById("singleSlotInput"));
+        }
+      });
+
+      canvas.addEventListener("click", () => {
+        if (pendingEmptySlotTap && !pendingEmptySlotTap.moved) {
+          pendingEmptySlotTap = null;
+          triggerFileInput(document.getElementById("singleSlotInput"));
         }
       });
 
@@ -6692,13 +6835,107 @@
       });
 
       // ==================== EVENT BINDINGS ====================
-      function loadImg(file) {
-        return new Promise((res, rej) => {
-          const url = URL.createObjectURL(file);
-          const img = new Image();
-          img.onload = () => res(img);
-          img.onerror = rej;
-          img.src = url;
+      function decodeRawImage(file) {
+        return new Promise((resolve, reject) => {
+          const loadViaDataUrl = () => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const img = new Image();
+              img.onload = () => resolve(img);
+              img.onerror = () => reject(new Error("图片解码失败"));
+              img.src = reader.result;
+            };
+            reader.onerror = () => reject(new Error("文件读取失败"));
+            reader.readAsDataURL(file);
+          };
+
+          if (typeof URL !== "undefined" && URL.createObjectURL) {
+            let blobUrl = "";
+            try {
+              blobUrl = URL.createObjectURL(file);
+            } catch (_) {
+              loadViaDataUrl();
+              return;
+            }
+            const img = new Image();
+            img.onload = () => {
+              URL.revokeObjectURL(blobUrl);
+              resolve(img);
+            };
+            img.onerror = () => {
+              URL.revokeObjectURL(blobUrl);
+              loadViaDataUrl();
+            };
+            img.src = blobUrl;
+          } else {
+            loadViaDataUrl();
+          }
+        });
+      }
+
+      // Normalize & cap photo dimensions at 2048px so iOS/iPadOS 48MP photos never hit WebKit memory limits.
+      async function loadImg(file, maxSide = 2048) {
+        const rawImg = await decodeRawImage(file);
+        const rw = rawImg.naturalWidth || rawImg.width;
+        const rh = rawImg.naturalHeight || rawImg.height;
+        if (!rw || !rh) throw new Error("无效的图片尺寸");
+        if (Math.max(rw, rh) <= maxSide) return rawImg;
+
+        const scale = maxSide / Math.max(rw, rh);
+        const tw = Math.max(1, Math.round(rw * scale));
+        const th = Math.max(1, Math.round(rh * scale));
+        const tmp = document.createElement("canvas");
+        tmp.width = tw;
+        tmp.height = th;
+        const tctx = tmp.getContext("2d");
+        tctx.drawImage(rawImg, 0, 0, tw, th);
+
+        const mimeType =
+          file && /^image\/(png|webp|gif)$/i.test(file.type || "")
+            ? "image/png"
+            : "image/jpeg";
+
+        return new Promise((resolve) => {
+          const releaseTmp = () => {
+            tmp.width = 0;
+            tmp.height = 0;
+          };
+          if (typeof tmp.toBlob === "function") {
+            tmp.toBlob(
+              (blob) => {
+                if (!blob) {
+                  const fallbackUrl = tmp.toDataURL(mimeType, 0.92);
+                  releaseTmp();
+                  const scaled = new Image();
+                  scaled.onload = () => resolve(scaled);
+                  scaled.onerror = () => resolve(rawImg);
+                  scaled.src = fallbackUrl;
+                  return;
+                }
+                releaseTmp();
+                const scaledUrl = URL.createObjectURL(blob);
+                const scaled = new Image();
+                scaled.onload = () => {
+                  URL.revokeObjectURL(scaledUrl);
+                  resolve(scaled);
+                };
+                scaled.onerror = () => {
+                  URL.revokeObjectURL(scaledUrl);
+                  resolve(rawImg);
+                };
+                scaled.src = scaledUrl;
+              },
+              mimeType,
+              0.92,
+            );
+          } else {
+            const dataUrl = tmp.toDataURL(mimeType, 0.92);
+            releaseTmp();
+            const scaled = new Image();
+            scaled.onload = () => resolve(scaled);
+            scaled.onerror = () => resolve(rawImg);
+            scaled.src = dataUrl;
+          }
         });
       }
 
@@ -6714,61 +6951,85 @@
       };
 
       document.getElementById("singleSlotInput").onchange = async (e) => {
-        const file = e.target.files[0];
+        const input = e.target;
+        const file = input.files && input.files[0];
         if (!file) return;
-        const img = await loadImg(file);
-        const m = curM();
-        m.photos[state.selectedSlot] = { img, zoom: 1, panX: 0, panY: 0 };
-        e.target.value = "";
-        refreshUI();
-        renderCanvas();
-        showToast(`已放入相框 ${state.selectedSlot + 1}`);
+        const targetSlot = state.selectedSlot;
+        try {
+          const img = await loadImg(file);
+          const m = curM();
+          m.photos[targetSlot] = { img, zoom: 1, panX: 0, panY: 0 };
+          refreshUI();
+          renderCanvas();
+          showToast(`已放入相框 ${targetSlot + 1}`);
+        } catch (_) {
+          showToast("图片读取失败，请从相册选择 JPG / PNG 照片重试");
+        } finally {
+          input.value = "";
+        }
       };
 
       document.getElementById("batchFileInput").onchange = async (e) => {
-        const files = Array.from(e.target.files);
+        const input = e.target;
+        const files = Array.from(input.files || []);
         if (!files.length) return;
-        const m = curM();
-        const existing = Object.values(m.photos).filter(
-          (p) => p && p.img,
-        ).length;
-        if (
-          existing === 0 &&
-          files.length >= 3 &&
-          files.length <= 6 &&
-          files.length !== m.slots.length
-        ) {
-          const match = LAYOUT_PRESETS.find(
-            (lp) => lp.slots.length === files.length,
-          );
-          if (match) {
-            m.layoutId = match.id;
-            m.slots = cloneObj(match.slots).map((s) => ({ ...s, caption: "" }));
-            m.memoBox = cloneObj(match.memo);
+        try {
+          const m = curM();
+          const existing = Object.values(m.photos).filter(
+            (p) => p && p.img,
+          ).length;
+          if (
+            existing === 0 &&
+            files.length >= 3 &&
+            files.length <= 6 &&
+            files.length !== m.slots.length
+          ) {
+            const match = LAYOUT_PRESETS.find(
+              (lp) => lp.slots.length === files.length,
+            );
+            if (match) {
+              m.layoutId = match.id;
+              m.slots = cloneObj(match.slots).map((s) => ({
+                ...s,
+                caption: "",
+              }));
+              m.memoBox = cloneObj(match.memo);
+            }
           }
+          while (m.slots.length < files.length && m.slots.length < 9) {
+            m.slots.push({
+              cx: 720,
+              cy: 980,
+              w: 460,
+              h: 380,
+              rot: 0,
+              tape: "stripe",
+              frame: "polaroid",
+              caption: "",
+            });
+          }
+          const lim = Math.min(files.length, m.slots.length);
+          let loadedCount = 0;
+          for (let i = 0; i < lim; i++) {
+            try {
+              const img = await loadImg(files[i]);
+              m.photos[loadedCount] = { img, zoom: 1, panX: 0, panY: 0 };
+              loadedCount++;
+            } catch (_) {
+              // Skip unreadable individual files so remaining photos still import.
+            }
+          }
+          if (loadedCount === 0) {
+            showToast("未能读取所选图片，请从系统相册选择照片重试");
+            return;
+          }
+          saveDesignToLocal();
+          refreshUI();
+          renderCanvas();
+          showToast(`已自动填入 ${loadedCount} 张照片！`);
+        } finally {
+          input.value = "";
         }
-        while (m.slots.length < files.length && m.slots.length < 9) {
-          m.slots.push({
-            cx: 720,
-            cy: 980,
-            w: 460,
-            h: 380,
-            rot: 0,
-            tape: "stripe",
-            frame: "polaroid",
-            caption: "",
-          });
-        }
-        const lim = Math.min(files.length, m.slots.length);
-        for (let i = 0; i < lim; i++) {
-          const img = await loadImg(files[i]);
-          m.photos[i] = { img, zoom: 1, panX: 0, panY: 0 };
-        }
-        e.target.value = "";
-        saveDesignToLocal();
-        refreshUI();
-        renderCanvas();
-        showToast(`已自动填入 ${lim} 张照片！`);
       };
 
       // Tab 1 Controls
@@ -6835,8 +7096,6 @@
         showToast("已恢复灵动微歪手账感");
       };
 
-      document.getElementById("btnUploadSlot").onclick = () =>
-        document.getElementById("singleSlotInput").click();
       document.getElementById("btnClearOnePhoto").onclick = () => {
         delete curM().photos[state.selectedSlot];
         refreshUI();
@@ -7087,8 +7346,6 @@
             document.getElementById("btnAddWordSticker").click();
           }
         });
-      document.getElementById("btnUploadCustomSticker").onclick = () =>
-        document.getElementById("customStickerInput").click();
       // Smart outer flood-fill white background remover + die-cut sticker border generator for uploaded memes!
       function processUploadedSticker(rawImg, removeWhiteBg, addWhiteBorder) {
         const maxSide = 260;
@@ -7178,39 +7435,50 @@
       }
 
       document.getElementById("customStickerInput").onchange = async (e) => {
-        const file = e.target.files[0];
+        const input = e.target;
+        const file = input.files && input.files[0];
         if (!file) return;
-        const rawImg = await loadImg(file);
-        const cutWhite = document.getElementById("chkAutoCutoutWhite").checked;
-        const addBorder = document.getElementById("chkAutoWhiteBorder").checked;
-        const processedCanvas = processUploadedSticker(
-          rawImg,
-          cutWhite,
-          addBorder,
-        );
-        const finalImg = new Image();
-        finalImg.onload = () => {
-          const m = curM();
-          m.stickers.push({
-            type: "custom_img",
-            img: finalImg,
-            x: 720,
-            y: 920,
-            s: 1.5,
-            rot: 0,
-          });
-          state.selectedType = "sticker";
-          state.selectedSticker = m.stickers.length - 1;
-          refreshUI();
-          renderCanvas();
-          showToast(
-            cutWhite
-              ? "🪄 已自动抠除白底并生成手账白边贴纸！"
-              : "自定义贴纸已添加，可直接拖动位置！",
+        try {
+          const rawImg = await loadImg(file, 1200);
+          const cutWhite =
+            document.getElementById("chkAutoCutoutWhite").checked;
+          const addBorder =
+            document.getElementById("chkAutoWhiteBorder").checked;
+          const processedCanvas = processUploadedSticker(
+            rawImg,
+            cutWhite,
+            addBorder,
           );
-        };
-        finalImg.src = processedCanvas.toDataURL("image/png");
-        e.target.value = "";
+          const dataUrl = processedCanvas.toDataURL("image/png");
+          processedCanvas.width = 0;
+          processedCanvas.height = 0;
+          const finalImg = new Image();
+          finalImg.onload = () => {
+            const m = curM();
+            m.stickers.push({
+              type: "custom_img",
+              img: finalImg,
+              x: 720,
+              y: 920,
+              s: 1.5,
+              rot: 0,
+            });
+            state.selectedType = "sticker";
+            state.selectedSticker = m.stickers.length - 1;
+            refreshUI();
+            renderCanvas();
+            showToast(
+              cutWhite
+                ? "🪄 已自动抠除白底并生成手账白边贴纸！"
+                : "自定义贴纸已添加，可直接拖动位置！",
+            );
+          };
+          finalImg.src = dataUrl;
+        } catch (_) {
+          showToast("贴纸图片读取失败，请选择 PNG / JPG 图片重试");
+        } finally {
+          input.value = "";
+        }
       };
 
       document.getElementById("stScale").oninput = (e) => {
@@ -8196,21 +8464,30 @@
           renderCutoutDisplay();
         };
 
+        dispCanvas.addEventListener("pointercancel", () => {
+          cm.dragging = false;
+          cm.lassoPts = [];
+          cm.shapeDragOrigin = null;
+          renderCutoutDisplay();
+        });
+
         // Header buttons: Open / Change / Undo / Reset / Close
         const studioFileInput = document.getElementById(
           "cutoutStudioFileInput",
         );
-        document.getElementById("btnOpenCutoutStudio").onclick = () =>
-          studioFileInput.click();
-        document.getElementById("cmBtnChangeImg").onclick = () =>
-          studioFileInput.click();
 
         studioFileInput.onchange = async (e) => {
-          const file = e.target.files[0];
+          const input = e.target;
+          const file = input.files && input.files[0];
           if (!file) return;
-          const img = await loadImg(file);
-          loadPhotoIntoStudio(img);
-          e.target.value = "";
+          try {
+            const img = await loadImg(file, 1600);
+            loadPhotoIntoStudio(img);
+          } catch (_) {
+            showToast("抠图照片读取失败，请从相册选择 JPG / PNG 照片重试");
+          } finally {
+            input.value = "";
+          }
         };
 
         document.getElementById("cmBtnUndo").onclick = () => {

@@ -111,10 +111,6 @@ function handleFrameLoad() {
   }
 }
 
-function openFullscreenWorkbench() {
-  window.open(workbenchUrl, "_blank", "noopener");
-}
-
 onMounted(() => {
   void verifyAndLoadWorkbench();
 });
@@ -132,13 +128,14 @@ onMounted(() => {
         </p>
       </div>
       <div class="scrapbook-hero__actions">
-        <button
-          class="primary-button"
-          type="button"
-          @click="openFullscreenWorkbench"
+        <a
+          class="primary-button scrapbook-link-button"
+          :href="workbenchUrl"
+          target="_blank"
+          rel="noopener"
         >
           新窗口全屏制作
-        </button>
+        </a>
         <button
           class="secondary-button scrapbook-wide-toggle"
           type="button"
